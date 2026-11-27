@@ -189,12 +189,13 @@ def test_unapproved_card_is_not_overwritten_by_next_message(monkeypatch, tmp_pat
     assert [(m.memory_type, m.slot, m.text) for m in mems] == [("semantic", "style", "I prefer short answers")]
 
 
-def test_learner_toggle_and_provider_survive_switches(monkeypatch, tmp_path):
+def test_learner_toggle_and_provider_survive_switches(monkeypatch, tmp_path, unlock_admin):
     sent = []
     _fake_sdks(monkeypatch, sent)
     at = _page(monkeypatch, tmp_path)
     at.run()
     at.switch_page("pages/2_Chat_and_Memory.py").run()
+    unlock_admin(at)
     next(b for b in at.button if b.label == "Load course set (3 learners)").click().run()
     learner = lambda: next(s for s in at.selectbox if s.label == "Learner")  # noqa: E731
     learner().set_value("+ new learner").run()

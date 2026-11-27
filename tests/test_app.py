@@ -34,9 +34,10 @@ def _btn(at, label):
 
 
 # End to end chat: load data, ask, check the remembered fact, approve a new memory.
-def test_chat_flow_with_memory():
+def test_chat_flow_with_memory(unlock_admin):
     at = AppTest.from_file(str(ROOT / "pages/2_Chat_and_Memory.py"), default_timeout=120)
     at.run()
+    unlock_admin(at)
     _btn(at, "Load course set (3 learners)").click().run()
     _clean(at)
     at.selectbox[0].set_value("syn_L01").run()
@@ -60,10 +61,35 @@ def test_evaluation_page_runs():
 
 
 # Consolidation works from the Timeline page.
-def test_timeline_page_maintenance():
+def test_timeline_page_maintenance(unlock_admin):
     at = AppTest.from_file(str(ROOT / "pages/3_Memory_Timeline.py"), default_timeout=120)
     at.run()
+    unlock_admin(at)
     _btn(at, "Load course set (3 learners)").click().run()
     _clean(at)
     _btn(at, "Consolidate now").click().run()
     _clean(at)
+
+
+ADMIN_BUTTONS = {"Load course set (3 learners)", "Load generated learners", "Reset all memories",
+                 "Save as the generated dataset", "Consolidate now", "Forget weak episodic memories", "Restore"}
+
+
+@pytest.mark.parametrize("page", ["pages/2_Chat_and_Memory.py", "pages/1_Data_Explorer.py",
+                                  "pages/3_Memory_Timeline.py"])
+def test_admin_buttons_hidden_without_key(page, monkeypatch, tmp_path):
+    from data360 import datasets
+    from data360.memory import MemoryManager
+    from data360.store import MemoryStore
+
+    monkeypatch.delenv("DATA360_ADMIN_KEY", raising=False)
+    mm = MemoryManager(MemoryStore(tmp_path / "app.db"))
+    mm.load_events(datasets.canonical_events())
+    mm.consolidate("syn_L01")
+    mm.store.close()
+    at = AppTest.from_file(str(ROOT / page), default_timeout=120)
+    at.run()
+    _clean(at)
+    assert not ADMIN_BUTTONS & {b.label for b in at.button}
+    assert not any(t.label == "Admin password" for t in at.text_input)
+

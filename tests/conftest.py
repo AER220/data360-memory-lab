@@ -15,6 +15,16 @@ for _k in ("DATA360_LLM_PROVIDER", "DATA360_LLM_MODEL", "OPENAI_API_KEY", "ANTHR
 os.environ["DATA360_SKIP_LOCAL_CONFIG"] = "1"
 # TF-IDF keeps the tests fast and offline.
 os.environ.setdefault("DATA360_EMBEDDER", "tfidf")
+TEST_ADMIN_KEY = "test-admin-key-not-real"
+os.environ["DATA360_ADMIN_KEY"] = TEST_ADMIN_KEY
+
+
+@pytest.fixture()
+def unlock_admin():
+    def _unlock(at):
+        next(t for t in at.sidebar.text_input if t.label == "Admin password").set_value(TEST_ADMIN_KEY).run()
+        return at
+    return _unlock
 
 
 @pytest.fixture()

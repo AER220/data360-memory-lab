@@ -279,7 +279,7 @@ def test_sidebar_offline_only(monkeypatch, tmp_path):
 
 
 # Switch provider live in the sidebar; each reply shows who answered and both got the same prompt.
-def test_sidebar_switch_and_answered_by(monkeypatch, tmp_path):
+def test_sidebar_switch_and_answered_by(monkeypatch, tmp_path, unlock_admin):
     calls = []
     monkeypatch.setitem(sys.modules, "openai", _fake_openai(calls))
     monkeypatch.setitem(sys.modules, "anthropic", _fake_anthropic(calls))
@@ -287,6 +287,7 @@ def test_sidebar_switch_and_answered_by(monkeypatch, tmp_path):
     at.run()
     sel = next(s for s in at.sidebar.selectbox if s.label == "Provider")
     assert sel.options == ["Offline template", "OpenAI", "Anthropic"] and sel.value == "openai"
+    unlock_admin(at)
     next(b for b in at.button if b.label == "Load course set (3 learners)").click().run()
     learner = next(s for s in at.selectbox if s.label == "Learner")
     learner.set_value("syn_L01").run()

@@ -6,7 +6,7 @@ import streamlit as st
 
 from data360 import datasets
 from data360.synthetic import generate, write
-from data360.ui import manager, sidebar
+from data360.ui import is_admin, manager, sidebar
 
 st.set_page_config(page_title="Data Explorer", page_icon="🔎", layout="wide")
 # Every page shares one cached memory manager, so all pages see the same store.
@@ -133,7 +133,7 @@ with t_gen:
     st.dataframe(pd.DataFrame(ev2).head(30), width="stretch", height=280)
     # Saving writes the files only. Loading them into memory is a separate sidebar button, so the
     # learner store is never changed by surprise.
-    if st.button("Save as the generated dataset", type="primary"):
+    if is_admin() and st.button("Save as the generated dataset", type="primary"):
         write(ev2, pr2)
         st.success("Saved to data/synthetic/generated_events.jsonl and generated_probes.jsonl. "
                    "Click 'Load generated learners' in the sidebar to put them in the memory store.")

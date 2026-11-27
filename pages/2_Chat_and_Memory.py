@@ -167,7 +167,7 @@ with chat_col:
                 if b1.button("Approve", key=f"ok_{learner}_{cid}", type="primary"):
                     ev = {k: v for k, v in cand.items() if k != "cid"}
                     ev.update(text=text, learner_id=learner, session_id=ss["session_ids"][learner],
-                              timestamp=iso(now()), synthetic=True)
+                              timestamp=iso(now()), synthetic=False)
                     # Only now is the memory written to the persistent store.
                     status, mid = mm.write(ev)
                     ss["pending"][learner] = [c for c in pend if c.get("cid") != cid]

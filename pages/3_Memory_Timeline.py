@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from data360.timeutil import iso, parse
-from data360.ui import manager, sidebar, visible_learners
+from data360.ui import is_admin, manager, sidebar, visible_learners
 
 st.set_page_config(page_title="Memory Timeline", page_icon="🕒", layout="wide")
 # Every page shares one cached memory manager, so all pages see the same store.
@@ -102,14 +102,14 @@ m1, m2, m3 = st.columns(3)
 with m1:
     st.markdown("**Consolidate**: merge 2+ episodic memories on the same topic into one semantic summary.")
     # Maintenance buttons call the same MemoryManager operations the evaluation tests.
-    if st.button("Consolidate now"):
+    if is_admin() and st.button("Consolidate now"):
         ids = mm.consolidate(learner, as_of=as_of)
         st.success(f"Created {ids}" if ids else "Nothing to consolidate.")
         st.rerun()
 with m2:
     thr = st.slider("Forget threshold", 0.0, 0.5, 0.1, 0.01)
     # Forgetting archives (does not delete) episodic memories below the threshold.
-    if st.button("Forget weak episodic memories"):
+    if is_admin() and st.button("Forget weak episodic memories"):
         ids = mm_view.forget(learner, as_of=as_of, threshold=thr)
         st.success(f"Archived {ids}" if ids else "Nothing below the threshold.")
         st.rerun()
@@ -118,7 +118,7 @@ with m3:
     hidden = [m.memory_id for m in mems if m.status in ("archived", "consolidated")]
     if hidden:
         r = st.selectbox("Restore an archived or consolidated memory", hidden)
-        if st.button("Restore"):
+        if is_admin() and st.button("Restore"):
             mm.restore(r)
             st.rerun()
     else:

@@ -3,6 +3,7 @@
 # the model switch.
 from __future__ import annotations
 
+import hmac
 import re
 
 import streamlit as st
@@ -10,7 +11,7 @@ import streamlit as st
 from . import datasets
 from .answer import (DEFAULT_MODELS, KEY_NAMES, LABELS, MEMORY_NOTE, OFFLINE, STRONGER_MODELS, available_providers,
                      default_model, default_provider, describe)
-from .config import load_dotenv
+from .config import load_dotenv, setting
 from .memory import MemoryManager
 from .paths import db_path
 from .store import MemoryStore
@@ -43,6 +44,25 @@ def visible_learners(mm: MemoryManager, my_users: list[str] | None = None) -> li
     return demo + mine
 
 
+def is_admin() -> bool:
+    if not setting("DATA360_ADMIN_KEY"):
+        return False
+    return bool(st.session_state.get("admin_ok"))
+
+
+def admin_login() -> bool:
+    key = setting("DATA360_ADMIN_KEY")
+    if not key:
+        return False
+    if not st.session_state.get("admin_ok"):
+        typed = st.sidebar.text_input("Admin password", type="password", key="_admin_pw")
+        if typed and hmac.compare_digest(typed.encode("utf-8"), key.encode("utf-8")):
+            st.session_state["admin_ok"] = True
+    if st.session_state.get("admin_ok"):
+        st.sidebar.caption("Admin mode on.")
+    return is_admin()
+
+
 # cache_resource keeps one MemoryManager per database file for the whole server, so the embedder is
 # fitted once, not on every rerun.
 @st.cache_resource(show_spinner="Opening the memory store and fitting local embeddings ...")
@@ -72,19 +92,20 @@ def sidebar(mm: MemoryManager) -> None:
     st.sidebar.caption("Building Human-Centered AI Applications, Syracuse University. Long-term memory lab.")
     n = mm.store.count()
     st.sidebar.metric("Memories in store", n, help=f"SQLite file: {mm.store.path}")
-    if st.sidebar.button("Load course set (3 learners)", width="stretch", help="3 hand-written learners, 28 events (from the proposal)"):
+    admin = admin_login()
+    if admin and st.sidebar.button("Load course set (3 learners)", width="stretch", help="3 hand-written learners, 28 events (from the proposal)"):
         r = load_dataset_into_store(mm, "canonical")
         # I keep the message in session state because st.rerun() would otherwise wipe it.
         st.session_state["load_msg"] = f"Course set: saved {r['saved']}, skipped {r['skipped']} distractors."
         st.rerun()
-    if st.sidebar.button("Load generated learners", width="stretch", help="Seeded synthetic learners (data/synthetic/generated_events.jsonl)"):
+    if admin and st.sidebar.button("Load generated learners", width="stretch", help="Seeded synthetic learners (data/synthetic/generated_events.jsonl)"):
         r = load_dataset_into_store(mm, "generated")
         st.session_state["load_msg"] = f"Generated set: saved {r['saved']}, skipped {r['skipped']} distractors."
         st.rerun()
     if st.session_state.get("load_msg"):
         st.sidebar.success(st.session_state["load_msg"])
     # Reset also clears the chat, so no reply refers to memories that no longer exist.
-    if st.sidebar.button("Reset all memories", type="secondary", width="stretch"):
+    if admin and st.sidebar.button("Reset all memories", type="secondary", width="stretch"):
         mm.store.clear()
         st.session_state.pop("load_msg", None)
         st.session_state.pop("chat", None)

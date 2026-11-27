@@ -157,7 +157,7 @@ def test_online_prompt_rules_and_sources(monkeypatch):
 
 # ---------- a brand new user, end to end ----------
 
-def test_fresh_user_end_to_end(monkeypatch, tmp_path):
+def test_fresh_user_end_to_end(monkeypatch, tmp_path, unlock_admin):
     from streamlit.testing.v1 import AppTest
 
     from data360.store import MemoryStore
@@ -167,6 +167,7 @@ def test_fresh_user_end_to_end(monkeypatch, tmp_path):
     at = AppTest.from_file(str(ROOT / "pages/2_Chat_and_Memory.py"), default_timeout=120)
     at.run()
     assert not at.exception
+    unlock_admin(at)
     # The demo learners are loaded, as on the class app, then a classmate creates their own user.
     next(b for b in at.button if b.label == "Load course set (3 learners)").click().run()
     next(s for s in at.selectbox if s.label == "Learner").set_value("+ new learner").run()
