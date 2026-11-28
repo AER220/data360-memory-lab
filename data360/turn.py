@@ -16,13 +16,14 @@ class Turn:
 
 
 def prepare_turn(mm: MemoryManager, learner: str, question: str, history: list[dict] | None, memory_on: bool,
-                 use_refs: bool = True, learner_label: str | None = None, tutor: bool = False) -> Turn:
+                 use_refs: bool = True, learner_label: str | None = None, tutor: bool = False,
+                 attachment: str = "", search_text: str = "") -> Turn:
     memory_error = False
     try:
         ctx = mm.context(learner, question, touch=True) if memory_on else None
     except Exception:
         ctx, memory_error = None, True
-    refs = knowledge.search(question) if use_refs else []
+    refs = knowledge.search(f"{question} {search_text}".strip()) if use_refs else []
     prompt = build_prompt(question, ctx, refs, memory_on=memory_on, budget=mm.policy.k, history=history,
-                          learner_label=learner_label, tutor=tutor)
+                          learner_label=learner_label, tutor=tutor, attachment=attachment)
     return Turn(ctx, refs, prompt, memory_error)

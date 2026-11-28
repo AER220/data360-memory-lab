@@ -177,13 +177,14 @@ def uncited_parts(answer: str, by_part: list[tuple[str, list[dict]]]) -> list[tu
 
 
 def reviewer_message(question: str, ctx: Context | None, plan: Plan, refs: list[dict], draft: str,
-                     by_part: list[tuple[str, list[dict]]] | None = None) -> str:
+                     by_part: list[tuple[str, list[dict]]] | None = None, attachment: str = "") -> str:
     profile = [f"- {m.text}" for m in (ctx.profile if ctx is not None else [])] or ["- (none known)"]
     references = [f"- [{r.get('chunk_id')}] {r.get('title', '')}: {r.get('text', '')[:400]}" for r in refs] or ["- (none)"]
     found = dict(by_part or [])
     parts = [f"- Part {i}: {p} (course notes: {', '.join(r['chunk_id'] for r in found.get(p, [])) or 'none'})"
              for i, p in enumerate(plan.parts, 1)]
-    return "\n".join([f"LEARNER QUESTION: {question}", "", "LEARNER PREFERENCES AND PROFILE:", *profile, "",
+    image = [attachment, ""] if attachment else []
+    return "\n".join([f"LEARNER QUESTION: {question}", "", *image, "LEARNER PREFERENCES AND PROFILE:", *profile, "",
                       "PLAN:", *parts, "", "REFERENCE (the only ids the answer may cite):", *references, "",
                       "DRAFT ANSWER:", draft])
 
@@ -216,10 +217,12 @@ def _plain_list(items: list[str]) -> str:
 
 class TeamStream:
     def __init__(self, question: str, prompt, ctx: Context | None, references: list[dict], memory_on: bool,
-                 model_name: str, remaining_messages: int, on_status=None, with_web: bool | None = None):
+                 model_name: str, remaining_messages: int, on_status=None, with_web: bool | None = None,
+                 attachment: str = ""):
         self.question, self.prompt, self.ctx, self.memory_on = question, prompt, ctx, memory_on
         self.model_name, self.with_web, self.on_status = model_name, with_web, on_status or (lambda text: None)
         self.refs = list(references or [])
+        self.attachment = attachment
         self.budget = team_tool_budget(remaining_messages)
         self.run = None
         self.explainer: AgentStream | None = None
@@ -286,7 +289,8 @@ class TeamStream:
         self.extra_calls += 1
         refs = self.run.refs if self.run else self.refs
         try:
-            message = reviewer_message(self.question, self.ctx, state["plan"], refs, state["draft"], self.by_part)
+            message = reviewer_message(self.question, self.ctx, state["plan"], refs, state["draft"], self.by_part,
+                                       self.attachment)
             review = _structured_model(Review).invoke([("system", REVIEWER_SYSTEM), ("user", message)])
         except Exception:
             self.flags = uncited_parts(state["draft"], self.by_part)

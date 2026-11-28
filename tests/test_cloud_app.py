@@ -270,7 +270,8 @@ def test_settings_memory_toggle_and_delete_data(db):
     at = _signed_in(SETTINGS)
     next(t for t in at.toggle if t.label == "Remember things about me between chats").set_value(False).run()
     assert db.tables["profiles"][0]["memory_enabled"] is False
-    assert next(t for t in at.toggle if t.label == "Read answers aloud").disabled
+    next(t for t in at.toggle if t.label == "Read answers aloud").set_value(True).run()
+    assert at.session_state["read_aloud"] is True
     db.tables["memories"].append({"user_id": "user-1", "memory_id": "m1", "memory_type": "semantic", "text": "x",
                                   "created_at": "2026-11-01T10:00:00+00:00", "importance": 5})
     _button(at, "Delete all my data").click().run()
@@ -469,3 +470,118 @@ def test_product_chat_uses_logo_avatar(db):
     _ask(at, "What is a vector in R?")
     tutor = [m for m in at.chat_message if m.name == "assistant"]
     assert tutor and all(m.avatar.startswith("/") and "media" in m.avatar for m in tutor)
+
+
+class FakeUpload:
+    def __init__(self, data, name):
+        self._data, self.name = data, name
+
+    def getvalue(self):
+        return self._data
+
+
+@pytest.fixture()
+def media_inputs(monkeypatch):
+    import io
+
+    from PIL import Image
+
+    real = media_mod().split_submission
+    png = io.BytesIO()
+    Image.new("RGB", (40, 30), (255, 255, 255)).save(png, format="PNG")
+
+    def fake_split(value):
+        text, audio, files = real(value)
+        if text == "__voice__":
+            import wave
+            out = io.BytesIO()
+            with wave.open(out, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(8000)
+                w.writeframes(b"\x00\x00" * 8000)
+            return "", FakeUpload(out.getvalue(), "question.wav"), []
+        if text.startswith("__image__"):
+            return text[len("__image__"):].strip(), None, [FakeUpload(png.getvalue(), "error.png")]
+        return text, audio, files
+
+    monkeypatch.setattr(media_mod(), "split_submission", fake_split)
+
+
+def media_mod():
+    from data360 import media
+
+    return media
+
+
+def test_voice_transcript_goes_into_the_box(db, tools_on, media_inputs, monkeypatch):
+    calls = []
+
+    class Client:
+        audio = SimpleNamespace(transcriptions=SimpleNamespace(
+            create=lambda **kw: calls.append(kw) or SimpleNamespace(text="how do I filter rows")))
+
+    monkeypatch.setattr(media_mod(), "_openai_client", lambda: Client())
+    at = _signed_in()
+    _ask(at, "__voice__")
+    assert calls and calls[0]["model"] == "gpt-transcribe"
+    assert at.chat_input[0].value == "how do I filter rows"
+    assert any("Your words are in the message box" in c.value for c in at.caption)
+    assert db.tables["messages"] == [] and db.tables["usage"][0]["messages"] == 1
+
+
+def test_image_question_reads_once_and_keeps_memory_text_only(db, tools_on, media_inputs, monkeypatch):
+    from agent_fakes import say, scripted
+
+    from data360.media import ImageReading
+
+    reads, memory_calls = [], []
+
+    class Vision:
+        def invoke(self, messages):
+            reads.append(messages)
+            return ImageReading(kind="error", text_in_image='Error: could not find function "%>%"\nC:\\Users\\jane\\a.R',
+                                description="An R console error.")
+
+    monkeypatch.setattr(media_mod(), "_vision_model", lambda: Vision())
+    monkeypatch.setattr(memory_writer, "_call_memory_model", lambda system, user: memory_calls.append(user) or
+                        '{"actions": []}')
+    explainer = scripted(say("Load dplyr first with library(dplyr), then the pipe works."))
+    tools_on.append(explainer)
+    at = _signed_in()
+    _ask(at, "__image__ Why do I get this?")
+    assert len(reads) == 1
+    user_msg = db.tables["messages"][0]
+    assert user_msg["content"] == "Why do I get this?"
+    image = user_msg["metadata"]["image"]
+    assert image["label"] == "R error" and "C:\\Users\\[user]" in image["text"] and "jane" not in image["text"]
+    prompt = explainer.seen[0][-1].content
+    assert "<<IMAGE the learner attached" in prompt and 'could not find function "%>%"' in prompt
+    assert db.tables["usage"][0]["messages"] == 2
+    assert "What I read from your image" in [e.label for e in at.expander]
+    assert memory_calls and "IMAGE" not in memory_calls[0] and "Users" not in memory_calls[0]
+
+
+def test_image_needs_two_messages_left(db, tools_on, media_inputs, monkeypatch):
+    reads = []
+    monkeypatch.setattr(media_mod(), "_vision_model", lambda: reads.append(1))
+    day = datetime.now(timezone.utc).date().isoformat()
+    db.tables["usage"].append({"user_id": "user-1", "day": day, "messages": cloud.DAILY_LIMIT - 1,
+                               "input_tokens": 0, "output_tokens": 0})
+    at = _signed_in()
+    _ask(at, "__image__ What is this?")
+    assert reads == [] and db.tables["messages"] == []
+    assert any("uses 2 of your daily messages" in w.value for w in at.warning)
+
+
+def test_read_aloud_button_only_when_turned_on(db, tools_on):
+    from agent_fakes import say, scripted
+
+    tools_on.extend([scripted(say("A vector holds values.")), scripted(say("Still a vector."))])
+    at = _signed_in()
+    _ask(at, "What is a vector in R?")
+    assert not at.get("iframe")
+    at.session_state["read_aloud"] = True
+    at.run()
+    frames = at.get("iframe")
+    assert frames and "speechSynthesis" in frames[0].proto.srcdoc

@@ -52,9 +52,11 @@ def no_network_llm_tools(monkeypatch):
     def blocked(*args, **kwargs):
         raise RuntimeError("network calls are blocked in tests")
 
-    from data360 import agent, quiz, team, tutor_tools
+    from data360 import agent, media, quiz, team, tutor_tools
 
     monkeypatch.setattr(agent, "chat_model", blocked)
     monkeypatch.setattr(quiz, "_quiz_model", blocked)
     monkeypatch.setattr(tutor_tools, "_tavily_search", blocked)
     monkeypatch.setattr(team, "_structured_model", blocked)
+    monkeypatch.setattr(media, "_vision_model", blocked)
+    monkeypatch.setattr(media, "_openai_client", blocked)

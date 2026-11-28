@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import html
+import json
+import re
 from datetime import datetime, timedelta, timezone
 
 import streamlit as st
@@ -178,6 +180,43 @@ def render_team(team: dict | None) -> None:
     with st.expander(f"Behind the scenes · tutor team · {team.get('total', 0)} s", expanded=False):
         for step in team.get("steps", []):
             st.markdown(f"**{step['role']}** ({step['seconds']} s) — {step['summary']}")
+
+
+def speech_text(markdown_text: str) -> str:
+    text = re.sub(r"```.*?```", " (code example shown on screen) ", markdown_text or "", flags=re.S)
+    text = re.sub(r"\s?\[(N\d{2,4}|so\d+|[A-Za-z0-9_]+#\d+)\]", "", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"[`*_#>|]", "", text)
+    return " ".join(text.split())[:4000]
+
+
+def read_aloud_button(text: str) -> None:
+    import streamlit.components.v1 as components
+
+    payload = json.dumps(speech_text(text)).replace("</", "<\\/")
+    components.html(
+        "<button id='speak' style='font:14px sans-serif;padding:4px 10px;border-radius:8px;"
+        "border:1px solid rgba(28,36,48,.2);background:#FBF8F3;color:#1C2430;cursor:pointer'>🔊 Read aloud</button>"
+        f"<script>const text = {payload}; const b = document.getElementById('speak');"
+        "b.onclick = () => { const s = window.speechSynthesis;"
+        " if (!s) { b.textContent = 'Read aloud is not supported in this browser'; return; }"
+        " if (s.speaking) { s.cancel(); b.textContent = '🔊 Read aloud'; return; }"
+        " const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US';"
+        " u.onend = () => { b.textContent = '🔊 Read aloud'; }; s.speak(u); b.textContent = '⏹ Stop'; };</script>",
+        height=44)
+
+
+def render_image_tag(info: dict | None) -> None:
+    if not info:
+        return
+    st.caption(f"📎 {info.get('label', 'Image')} · {info.get('name', 'image')}")
+    with st.expander("What I read from your image", expanded=False):
+        if info.get("text"):
+            st.code(info["text"], language="r" if info.get("kind") in ("error", "code") else "text")
+        if info.get("description"):
+            st.write(info["description"])
+        if not info.get("text") and not info.get("description"):
+            st.caption("Nothing readable was found in the image.")
 
 
 def render_memory_note() -> None:

@@ -1,11 +1,11 @@
 import streamlit as st
 
-from data360 import agent, cloud, knowledge, memory_writer, quiz, team
+from data360 import agent, cloud, knowledge, media, memory_writer, quiz, team
 from data360.answer import OFFLINE, ReplyStream, default_model, default_provider
 from data360.auth import current_user, get_client
 from data360.product_ui import (EXAMPLES, GREETING, LOGO, NOT_CONFIGURED, TEAM_BUTTON, open_chat,
-                                render_memory_note, render_quiz, render_sources, render_team, render_used, setup_page,
-                                source_list)
+                                read_aloud_button, render_image_tag, render_memory_note, render_quiz, render_sources,
+                                render_team, render_used, setup_page, source_list)
 from data360.sources import strip_model_sources
 from data360.turn import prepare_turn
 from data360.ui import manager
@@ -88,6 +88,8 @@ for i, msg in enumerate(messages):
     is_tutor = msg["role"] == "assistant"
     with st.chat_message(msg["role"], avatar=LOGO if is_tutor else None):
         st.markdown(msg["content"])
+        if not is_tutor:
+            render_image_tag(msg.get("image"))
         if is_tutor:
             if msg.get("warning"):
                 st.caption(f"⚠️ {msg['warning']}")
@@ -96,6 +98,8 @@ for i, msg in enumerate(messages):
                            general_label=msg.get("answered_by") != "offline template", web=msg.get("web"))
             render_used(msg.get("tools_used"))
             render_team(msg.get("team"))
+            if ss.get("read_aloud"):
+                read_aloud_button(msg["content"])
             if msg.get("memory_updated"):
                 render_memory_note()
             elif msg.get("id") in ss["memory_jobs"]:
@@ -104,15 +108,84 @@ for i, msg in enumerate(messages):
                     and msg.get("answered_by") != "offline template"):
                 if st.button(TEAM_BUTTON, key=f"team_{msg.get('id', i)}", type="tertiary"):
                     ss["_team_request"] = messages[i - 1]["content"]
+                    ss["_team_image"] = messages[i - 1].get("image")
                     st.rerun()
 
+
+def _voice(audio, typed: str, had_image: bool) -> None:
+    if not agent.tools_available(provider):
+        st.warning("Voice questions need the tutor's AI service, which isn't set up yet.")
+        return
+    if cloud.DAILY_LIMIT - cloud.messages_today(client, uid) <= 0:
+        st.warning(cloud.LIMIT_MESSAGE)
+        return
+    try:
+        transcript = media.transcribe(audio.getvalue(), getattr(audio, "name", "question.wav"))
+    except media.MediaError as exc:
+        st.warning(str(exc))
+        return
+    except Exception:
+        st.error("Sorry, I couldn't understand that recording. Please try again.")
+        return
+    if not transcript:
+        st.warning("I didn't catch anything. Please try again.")
+        return
+    cloud.record_usage(client, 1)
+    ss["_pending_transcript"] = f"{typed} {transcript}".strip()
+    ss["_voice_note"] = "Attach the image again when you send." if had_image else ""
+    st.rerun()
+
+
+def _read_attachment(files: list, question: str, remaining: int) -> dict | None:
+    if len(files) > 1:
+        st.warning("Please attach one image per message.")
+        return None
+    if not agent.tools_available(provider):
+        st.warning("Image questions need the tutor's AI service, which isn't set up yet.")
+        return None
+    if remaining < 2:
+        st.warning("An image question uses 2 of your daily messages, and you have 1 left today.")
+        return None
+    upload = files[0]
+    try:
+        data, mime = media.prepare_image(upload.getvalue(), upload.name)
+        with st.spinner("Reading your image…"):
+            reading = media.read_image(data, mime, question)
+    except media.MediaError as exc:
+        st.warning(str(exc))
+        return None
+    except Exception:
+        st.error("Sorry, I couldn't read that image. Please try again.")
+        return None
+    return media.image_info(reading, upload.name)
+
+
 team_request = ss.pop("_team_request", None)
-question = st.chat_input("Message Data360 R Tutor…") or clicked or team_request
+team_image = ss.pop("_team_image", None)
+if "_pending_transcript" in ss:
+    ss["chat_box"] = ss.pop("_pending_transcript")
+if "_voice_note" in ss:
+    st.caption(" ".join(["🎙️ Your words are in the message box. Edit them if you like, then send.",
+                         ss.pop("_voice_note")]).strip())
+submitted = st.chat_input("Message Data360 R Tutor…", key="chat_box", accept_file=True, file_type=media.IMAGE_TYPES,
+                          accept_audio=True, max_upload_size=media.MAX_IMAGE_MB)
+typed, audio, files = media.split_submission(submitted)
+if audio is not None:
+    _voice(audio, typed, bool(files))
+    typed, files = "", []
+question = typed or clicked or team_request or (media.DEFAULT_IMAGE_QUESTION if files else None)
+image_info = team_image if question and question == team_request else None
+image_cost = 0
 if question:
     force_team = question == team_request and team_request is not None
     remaining = cloud.DAILY_LIMIT - cloud.messages_today(client, uid)
+    if files and remaining > 0:
+        image_info = _read_attachment(files, question, remaining)
+        image_cost = 1 if image_info else 0
     if remaining <= 0:
         st.warning(cloud.LIMIT_MESSAGE)
+    elif files and image_info is None:
+        pass
     elif force_team and not team.can_use_team(remaining):
         st.warning("There aren't enough messages left today for the tutor team. It needs at least "
                    f"{team.TEAM_MIN_MESSAGES}.")
@@ -120,16 +193,20 @@ if question:
         if not force_team:
             with st.chat_message("user"):
                 st.markdown(question)
-        turn = prepare_turn(mm, uid, question, messages, memory_on, use_refs=True, learner_label="me", tutor=True)
-        budget = agent.tool_budget(remaining)
-        use_team = agent.tools_available(provider) and team.can_use_team(remaining) and (
-            force_team or team.needs_team(question))
+                render_image_tag(image_info)
+        attachment = media.image_block(image_info)
+        history = [dict(m, content=media.history_text(m)) for m in messages]
+        turn = prepare_turn(mm, uid, question, history, memory_on, use_refs=True, learner_label="me", tutor=True,
+                            attachment=attachment, search_text=media.image_search_text(image_info))
+        budget = agent.tool_budget(remaining - image_cost)
+        use_team = agent.tools_available(provider) and team.can_use_team(remaining - image_cost) and (
+            force_team or team.needs_team(f"{question}\n{(image_info or {}).get('text', '')}"))
         with st.chat_message("assistant", avatar=LOGO):
             if use_team:
                 status = st.status("Planning…", expanded=False)
                 stream = team.TeamStream(question, turn.prompt, turn.ctx, turn.refs, memory_on,
-                                         default_model(provider), remaining,
-                                         on_status=lambda text: status.update(label=text))
+                                         default_model(provider), remaining - image_cost,
+                                         on_status=lambda text: status.update(label=text), attachment=attachment)
             elif agent.tools_available(provider) and budget > 0:
                 stream = agent.AgentStream(question, turn.prompt, turn.ctx, turn.refs, memory_on,
                                            default_model(provider), budget)
@@ -155,13 +232,14 @@ if question:
             reply_msg["team"] = team_info
         if chat["id"] is None:
             chat["id"] = cloud.create_chat(client, uid, question)
-        user_id_msg = None if force_team else cloud.add_message(client, uid, chat["id"], "user", question)
+        user_id_msg = None if force_team else cloud.add_message(client, uid, chat["id"], "user", question,
+                                                                 {"image": image_info} if image_info else None)
         reply_msg["id"] = cloud.add_message(client, uid, chat["id"], "assistant", text,
                                             {k: v for k, v in reply_msg.items() if k not in ("role", "content")})
         cloud.touch_chat(client, chat["id"])
-        cloud.record_usage(client, 1 + len(tool_log) + getattr(stream, "extra_calls", 0))
+        cloud.record_usage(client, 1 + len(tool_log) + getattr(stream, "extra_calls", 0) + image_cost)
         if not force_team:
-            messages.append({"id": user_id_msg, "role": "user", "content": question})
+            messages.append({"id": user_id_msg, "role": "user", "content": question, "image": image_info})
         messages.append(reply_msg)
         ss["last"][uid] = {"ctx": turn.ctx, "prompt": turn.prompt, "refs": turn.refs, "answered_by": ans.label,
                            "warning": warning, "memory_on": memory_on, "tools": tool_log, "team": team_info}

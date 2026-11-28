@@ -111,7 +111,7 @@ def _line(m) -> str:
 # same system text and the same user text go to every provider.
 def build_prompt(question: str, ctx: Context | None, references: list[dict] | None = None,
                  memory_on: bool = True, budget: int = 3, history: list[dict] | None = None,
-                 learner_label: str | None = None, tutor: bool = False) -> Prompt:
+                 learner_label: str | None = None, tutor: bool = False, attachment: str = "") -> Prompt:
     lines: list[str] = []
     who = learner_label or (ctx.learner_id if ctx is not None else "")
     # With memory off I say so explicitly, so the model does not pretend to remember the learner.
@@ -153,6 +153,8 @@ def build_prompt(question: str, ctx: Context | None, references: list[dict] | No
         lines.append("<<END REFERENCE>>")
     else:
         lines.append(TUTOR_NO_REFERENCE if tutor else "<<REFERENCE: none found. The reference notes do not cover this question.>>")
+    if attachment:
+        lines.append(attachment)
     turns = [m for m in (history or []) if m.get("role") in ("user", "assistant") and m.get("content")]
     turns = turns[-2 * HISTORY_TURNS:]
     if turns:

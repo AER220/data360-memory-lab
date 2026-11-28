@@ -20,9 +20,15 @@ st.subheader("Memory")
 st.toggle("Remember things about me between chats", value=ss.get("memory_on", True), key="_settings_memory",
           on_change=_memory_changed)
 
+
+def _read_aloud_changed():
+    ss["read_aloud"] = ss["_read_aloud"]
+
+
 st.subheader("Voice")
-st.toggle("Read answers aloud", value=False, disabled=True, key="_read_aloud", help="Coming soon.")
-st.caption("Coming soon.")
+st.toggle("Read answers aloud", value=ss.get("read_aloud", False), key="_read_aloud", on_change=_read_aloud_changed)
+st.caption("Adds a 🔊 button under each answer. It uses your browser's built-in voice, so it's free and nothing is "
+           "sent anywhere. To ask by voice, tap the microphone in the chat box.")
 
 st.subheader("Usage")
 st.write(f"{cloud.messages_today(client, user['id'])} of {cloud.DAILY_LIMIT} messages today · resets at midnight UTC.")
