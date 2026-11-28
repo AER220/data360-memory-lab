@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import streamlit as st
 
-from . import cloud
+from . import cloud, quiz
 from .auth import current_user, get_client, sign_out
 from .sources import cited_ids
 from .timeutil import parse
@@ -25,6 +25,7 @@ EXAMPLES = [
 ]
 GREETING = "Hi! What would you like to learn in R today?"
 GENERAL_LABEL = "General knowledge, not from course notes"
+WEB_LABEL = "From the web"
 NOT_CONFIGURED = "The tutor's AI service isn't set up yet, so answers come from the course notes only."
 
 CSS = """
@@ -83,12 +84,26 @@ def _chips(sources: list[dict]) -> str:
     return '<div class="d360-chips">' + "".join(_chip(s) for s in sources) + "</div>"
 
 
-def render_sources(sources: list[dict] | None, key: str, general_label: bool = True) -> None:
+def render_web(web: list[dict] | None) -> None:
+    if not web:
+        return
+    st.caption(WEB_LABEL)
+    st.markdown(_chips([{"id": "web", "title": w.get("title", ""), "url": w.get("url", "")} for w in web]),
+                unsafe_allow_html=True)
+
+
+def render_used(tools: list[str] | None) -> None:
+    if tools:
+        st.caption("Used: " + ", ".join(tools))
+
+
+def render_sources(sources: list[dict] | None, key: str, general_label: bool = True, web: list | None = None) -> None:
     if sources is None:
         return
     cited = [s for s in sources if s.get("cited")]
     others = [s for s in sources if not s.get("cited")]
-    if not cited and general_label:
+    render_web(web)
+    if not cited and general_label and not web:
         st.caption(GENERAL_LABEL)
     if cited:
         with st.expander(f"Sources · {len(cited)}", expanded=False):
@@ -98,6 +113,47 @@ def render_sources(sources: list[dict] | None, key: str, general_label: bool = T
     elif others:
         with st.expander("Notes checked", expanded=False):
             st.markdown(_chips(others), unsafe_allow_html=True)
+
+
+def render_quiz(message: dict, chat_id: str | None) -> None:
+    data, mid = message.get("quiz"), message.get("id", "new")
+    if not data:
+        return
+    result = message.get("quiz_result")
+    with st.container(border=True, key=f"quiz_{mid}"):
+        st.markdown(f"**Quiz: {html.escape(data['topic'])}**")
+        for i, q in enumerate(data["questions"]):
+            if result:
+                given, right = result["given"][i], q["answer_index"]
+                mark = "✅" if given == right else "❌"
+                st.markdown(f"{mark} **{i + 1}. {q['question']}**")
+                st.caption(f"Your answer: {q['choices'][given]} · Correct: {q['choices'][right]}. {q['explanation']}")
+            else:
+                st.radio(f"{i + 1}. {q['question']}", q["choices"], index=None, key=f"quiz_{mid}_{i}")
+        if result:
+            st.markdown(f"**{result['score']} of {len(data['questions'])} correct**")
+            return
+        if st.button("Check answers", key=f"check_{mid}", type="primary"):
+            picks = [st.session_state.get(f"quiz_{mid}_{i}") for i in range(len(data["questions"]))]
+            if any(p is None for p in picks):
+                st.warning("Answer every question first.")
+                return
+            given = [q["choices"].index(p) for q, p in zip(data["questions"], picks)]
+            client, uid = get_client(), current_user()["id"]
+            rows = quiz.attempt_rows(data, given, uid, chat_id)
+            try:
+                cloud.save_quiz_attempts(client, rows)
+            except Exception:
+                st.error("Could not save your answers right now. Please try again.")
+                return
+            message["quiz_result"] = {"given": given, "score": sum(r["is_correct"] for r in rows)}
+            if message.get("id"):
+                try:
+                    cloud.update_message_metadata(client, message["id"], {k: v for k, v in message.items()
+                                                                          if k not in ("id", "role", "content")})
+                except Exception:
+                    pass
+            st.rerun()
 
 
 def render_memory_note() -> None:

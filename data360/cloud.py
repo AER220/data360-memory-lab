@@ -68,8 +68,14 @@ def messages_today(client, user_id: str) -> int:
     return int(rows[0]["messages"]) if rows else 0
 
 
-def record_usage(client) -> None:
-    client.rpc("increment_usage", {"p_messages": 1, "p_input_tokens": 0, "p_output_tokens": 0}).execute()
+def record_usage(client, messages: int = 1) -> None:
+    client.rpc("increment_usage", {"p_messages": max(1, int(messages)), "p_input_tokens": 0,
+                                   "p_output_tokens": 0}).execute()
+
+
+def save_quiz_attempts(client, rows: list[dict]) -> None:
+    if rows:
+        client.table("quiz_attempts").insert(rows).execute()
 
 
 def delete_my_data(client) -> None:

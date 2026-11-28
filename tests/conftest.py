@@ -45,3 +45,15 @@ def mm(request, tmp_path):
         m = MemoryManager(SupabaseStore(fake, "syn_L01", signature=get_embedder().signature))
     yield m
     m.store.close()
+
+
+@pytest.fixture(autouse=True)
+def no_network_llm_tools(monkeypatch):
+    def blocked(*args, **kwargs):
+        raise RuntimeError("network calls are blocked in tests")
+
+    from data360 import agent, quiz, tutor_tools
+
+    monkeypatch.setattr(agent, "chat_model", blocked)
+    monkeypatch.setattr(quiz, "_quiz_model", blocked)
+    monkeypatch.setattr(tutor_tools, "_tavily_search", blocked)

@@ -253,3 +253,94 @@ def test_demo_mode_keeps_academic_pages_on_sqlite(db):
     assert [s for s in at.selectbox if s.label == "Learner"]
     _ask(at, "How do I filter rows in R?")
     assert db.tables["messages"] == [] and db.rpc_calls == []
+
+
+QUIZ = {"topic": "data frames", "questions": [
+    {"question": "Which function shows the first rows?", "choices": ["head()", "tail()", "str()", "nrow()"],
+     "answer_index": 0, "explanation": "head() shows the first rows.", "source_id": ""},
+    {"question": "Which gives the number of rows?", "choices": ["ncol()", "nrow()", "dim()[2]", "length()"],
+     "answer_index": 1, "explanation": "nrow() counts rows.", "source_id": ""},
+    {"question": "How do you pick a column?", "choices": ["df$col", "df@col", "df#col", "df&col"],
+     "answer_index": 0, "explanation": "$ extracts a column.", "source_id": ""}]}
+
+
+@pytest.fixture()
+def tools_on(db, monkeypatch):
+    from data360 import agent
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai-tools-123456")
+    monkeypatch.setattr(memory_writer, "_call_memory_model", lambda system, user: '{"actions": []}')
+    scripts = []
+    monkeypatch.setattr(agent, "chat_model", lambda name: scripts.pop(0))
+    return scripts
+
+
+def test_tool_use_caption_usage_and_developer_view(db, tools_on):
+    from agent_fakes import call, say, scripted
+
+    tools_on.append(scripted(call("search_course_notes", {"query": "assignment <- ="}),
+                             say("Use <- for assignment; = also works at top level [N004].")))
+    at = _signed_in()
+    _ask(at, "What is the difference between <- and =?")
+    assert "Used: search_course_notes" in [c.value for c in at.caption]
+    assert any(e.label == "Sources · 1" for e in at.expander)
+    assert db.tables["usage"][0]["messages"] == 2
+    meta = db.tables["messages"][1]["metadata"]
+    assert meta["tools_used"] == ["search_course_notes"] and meta["tool_log"][0]["tool"] == "search_course_notes"
+    at.switch_page(MEMORY).run()
+    assert not at.exception
+    assert any("search_course_notes" in str(df.value.to_dict()) for df in at.dataframe)
+
+
+def test_web_search_shows_from_the_web_links(db, tools_on, monkeypatch):
+    from agent_fakes import call, say, scripted
+
+    from data360 import tutor_tools
+
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-key")
+    monkeypatch.setattr(tutor_tools, "_tavily_search", lambda q: [
+        {"title": "dplyr 1.2 released", "url": "https://posit.co/blog/dplyr-1-2", "content": "New release."}])
+    tools_on.append(scripted(call("web_search", {"query": "latest dplyr release"}),
+                             say("The newest dplyr release adds new helpers.")))
+    at = _signed_in()
+    _ask(at, "What is new in the latest dplyr release?")
+    captions = [c.value for c in at.caption]
+    assert "From the web" in captions and GENERAL_LABEL not in captions and "Used: web_search" in captions
+    assert "https://posit.co/blog/dplyr-1-2" in _markdown(at)
+
+
+def test_quiz_card_saves_attempts(db, tools_on, monkeypatch):
+    from agent_fakes import call, say, scripted
+
+    from data360 import quiz
+
+    monkeypatch.setattr(quiz, "generate_quiz", lambda topic, refs: QUIZ)
+    tools_on.append(scripted(call("make_quiz", {"topic": "data frames"}), say("Here is a short quiz on data frames.")))
+    at = _signed_in()
+    _ask(at, "Quiz me on data frames")
+    mid = db.tables["messages"][1]["id"]
+    assert "Quiz: data frames" in _markdown(at) and "Used: make_quiz" in [c.value for c in at.caption]
+    at.radio(key=f"quiz_{mid}_0").set_value("head()")
+    at.radio(key=f"quiz_{mid}_1").set_value("ncol()")
+    at.radio(key=f"quiz_{mid}_2").set_value("df$col")
+    next(b for b in at.button if b.key == f"check_{mid}").click().run()
+    assert not at.exception
+    rows = db.tables["quiz_attempts"]
+    assert [r["is_correct"] for r in rows] == [True, False, True] and all(r["user_id"] == "user-1" for r in rows)
+    assert rows[0]["conversation_id"] == db.tables["conversations"][0]["id"]
+    assert "2 of 3 correct" in _markdown(at)
+    assert db.tables["messages"][1]["metadata"]["quiz_result"]["score"] == 2
+
+
+def test_no_tools_when_only_one_message_left(db, tools_on, monkeypatch):
+    from data360 import agent
+
+    asked = []
+    monkeypatch.setattr(agent, "chat_model", lambda name: asked.append(name))
+    day = datetime.now(timezone.utc).date().isoformat()
+    db.tables["usage"].append({"user_id": "user-1", "day": day, "messages": cloud.DAILY_LIMIT - 1,
+                               "input_tokens": 0, "output_tokens": 0})
+    at = _signed_in()
+    _ask(at, "What is a vector in R?")
+    assert db.tables["usage"][0]["messages"] == cloud.DAILY_LIMIT
+    assert not any(c.value.startswith("Used:") for c in at.caption) and asked == []

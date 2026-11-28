@@ -1,10 +1,10 @@
 import streamlit as st
 
-from data360 import cloud, memory_writer
+from data360 import agent, cloud, memory_writer
 from data360.answer import OFFLINE, ReplyStream, default_model, default_provider
 from data360.auth import current_user, get_client
-from data360.product_ui import (EXAMPLES, GREETING, LOGO, NOT_CONFIGURED, render_memory_note, render_sources,
-                                setup_page, source_list)
+from data360.product_ui import (EXAMPLES, GREETING, LOGO, NOT_CONFIGURED, render_memory_note, render_quiz,
+                                render_sources, render_used, setup_page, source_list)
 from data360.sources import strip_model_sources
 from data360.turn import prepare_turn
 from data360.ui import manager
@@ -58,8 +58,10 @@ for i, msg in enumerate(messages):
         if is_tutor:
             if msg.get("warning"):
                 st.caption(f"⚠️ {msg['warning']}")
+            render_quiz(msg, chat["id"])
             render_sources(msg.get("sources"), key=f"{chat['id']}_{i}",
-                           general_label=msg.get("answered_by") != "offline template")
+                           general_label=msg.get("answered_by") != "offline template", web=msg.get("web"))
+            render_used(msg.get("tools_used"))
             if msg.get("memory_updated"):
                 render_memory_note()
             elif msg.get("id") in ss["memory_jobs"]:
@@ -67,31 +69,42 @@ for i, msg in enumerate(messages):
 
 question = st.chat_input("Message Data360 R Tutor…") or clicked
 if question:
-    if cloud.messages_today(client, uid) >= cloud.DAILY_LIMIT:
+    remaining = cloud.DAILY_LIMIT - cloud.messages_today(client, uid)
+    if remaining <= 0:
         st.warning(cloud.LIMIT_MESSAGE)
     else:
         with st.chat_message("user"):
             st.markdown(question)
         turn = prepare_turn(mm, uid, question, messages, memory_on, use_refs=True, learner_label="me", tutor=True)
+        budget = agent.tool_budget(remaining)
         with st.chat_message("assistant", avatar=LOGO):
-            stream = ReplyStream(question, turn.prompt, turn.ctx, turn.refs, memory_on, provider, default_model(provider))
+            if agent.tools_available(provider) and budget > 0:
+                stream = agent.AgentStream(question, turn.prompt, turn.ctx, turn.refs, memory_on,
+                                           default_model(provider), budget)
+            else:
+                stream = ReplyStream(question, turn.prompt, turn.ctx, turn.refs, memory_on, provider,
+                                     default_model(provider))
             st.write_stream(stream)
         ans = stream.result
+        run = getattr(stream, "run", None)
+        tool_log = run.log if run else []
         text = strip_model_sources(ans.text)
         warning = " ".join(w for w in [ans.warning, "Personal memory was unavailable for this answer."
                                        if turn.memory_error else ""] if w)
         reply_msg = {"role": "assistant", "content": text, "answered_by": ans.label, "warning": warning,
-                     "memory_on": memory_on, "sources": source_list(text, turn.refs)}
+                     "memory_on": memory_on, "sources": source_list(text, ans.references or turn.refs),
+                     "tools_used": run.used if run else [], "tool_log": tool_log, "web": run.web if run else [],
+                     "quiz": run.quiz if run else None}
         if chat["id"] is None:
             chat["id"] = cloud.create_chat(client, uid, question)
         user_id_msg = cloud.add_message(client, uid, chat["id"], "user", question)
         reply_msg["id"] = cloud.add_message(client, uid, chat["id"], "assistant", text,
                                             {k: v for k, v in reply_msg.items() if k not in ("role", "content")})
         cloud.touch_chat(client, chat["id"])
-        cloud.record_usage(client)
+        cloud.record_usage(client, 1 + len(tool_log))
         messages.extend([{"id": user_id_msg, "role": "user", "content": question}, reply_msg])
         ss["last"][uid] = {"ctx": turn.ctx, "prompt": turn.prompt, "refs": turn.refs, "answered_by": ans.label,
-                           "warning": warning, "memory_on": memory_on}
+                           "warning": warning, "memory_on": memory_on, "tools": tool_log}
         if memory_on:
             ss["memory_jobs"][reply_msg["id"]] = memory_writer.submit(
                 memory_writer.update_memory, mm, uid, chat["id"], question, text)

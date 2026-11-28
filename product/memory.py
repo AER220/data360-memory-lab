@@ -83,6 +83,12 @@ with st.expander("Developer view"):
             st.dataframe(pd.DataFrame([{"id": r["chunk_id"], "kind": r.get("kind"), "title": r.get("title", ""),
                                         "sim": r.get("similarity")} for r in last["refs"]]),
                          width="stretch", hide_index=True)
+        st.markdown("**Tools used in the last answer**")
+        if last.get("tools"):
+            st.dataframe(pd.DataFrame([{"tool": t["tool"], "input": str(t["input"]), "result": t["result"],
+                                        "ms": t["ms"]} for t in last["tools"]]), width="stretch", hide_index=True)
+        else:
+            st.caption("No tools were used.")
         st.markdown("**Exact prompt**")
         st.code(str(last["prompt"]), language="text")
     else:
