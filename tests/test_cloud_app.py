@@ -143,7 +143,7 @@ def test_background_memory_with_model_adds_updates_and_filters(db, monkeypatch):
     assert NOT_CONFIGURED not in [w.value for w in at.warning]
     _ask(at, "tell me about AI and R connection")
     assert "AI in R uses packages like tidymodels." in _markdown(at)
-    assert GENERAL_LABEL in [c.value for c in at.caption]
+    assert GENERAL_LABEL in _markdown(at)
     assert [m["text"] for m in db.tables["memories"]] == ["Learner prefers short answers."]
     memory_call = next(c for c in calls if not c.get("stream"))
     assert memory_call["model"] == "gpt-6-luna" and memory_call["response_format"] == {"type": "json_object"}
@@ -291,10 +291,14 @@ def test_settings_delete_account_signs_out(db):
     assert [t.value for t in at.title] == ["🧠 Data360 R Tutor"]
 
 
-def test_demo_mode_keeps_academic_pages_on_sqlite(db):
+def test_academic_lab_only_on_sqlite_backend(db, monkeypatch):
+    from data360.navigation import ACADEMIC_PAGES, GUEST_PAGES, PRODUCT_PAGES
+
+    lab = {p for p, _, _, _ in ACADEMIC_PAGES}
+    assert not lab & {p for p, _, _, _ in PRODUCT_PAGES + GUEST_PAGES}
+    monkeypatch.setenv("DATA360_BACKEND", "sqlite")
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120)
     at.run()
-    _button(at, "Try the demo").click().run()
     assert any(t.value == "Data360-Memory" for t in at.title)
     at.switch_page("pages/2_Chat_and_Memory.py").run()
     assert not at.exception
@@ -331,7 +335,7 @@ def test_tool_use_caption_usage_and_developer_view(db, tools_on, monkeypatch):
                              say("Use <- for assignment; = also works at top level [N004].")))
     at = _signed_in()
     _ask(at, "What is the difference between <- and =?")
-    assert "Used: search_course_notes" in [c.value for c in at.caption]
+    assert "Used: search_course_notes" in _markdown(at)
     assert any(e.label == "Sources · 1" for e in at.expander)
     assert db.tables["usage"][0]["messages"] == 2
     meta = db.tables["messages"][1]["metadata"]
@@ -353,8 +357,8 @@ def test_web_search_shows_from_the_web_links(db, tools_on, monkeypatch):
                              say("The newest dplyr release adds new helpers.")))
     at = _signed_in()
     _ask(at, "What is new in the latest dplyr release?")
-    captions = [c.value for c in at.caption]
-    assert "From the web" in captions and GENERAL_LABEL not in captions and "Used: web_search" in captions
+    text = _markdown(at)
+    assert "From the web" in text and GENERAL_LABEL not in text and "Used: web_search" in text
     assert "https://posit.co/blog/dplyr-1-2" in _markdown(at)
 
 
@@ -368,7 +372,7 @@ def test_quiz_card_saves_attempts(db, tools_on, monkeypatch):
     at = _signed_in()
     _ask(at, "Quiz me on data frames")
     mid = db.tables["messages"][1]["id"]
-    assert "Quiz: data frames" in _markdown(at) and "Used: make_quiz" in [c.value for c in at.caption]
+    assert "Quiz: data frames" in _markdown(at) and "Used: make_quiz" in _markdown(at)
     at.radio(key=f"quiz_{mid}_0").set_value("head()")
     at.radio(key=f"quiz_{mid}_1").set_value("ncol()")
     at.radio(key=f"quiz_{mid}_2").set_value("df$col")
@@ -430,7 +434,7 @@ def test_multi_part_question_uses_team(db, tools_on, team_fakes):
     _ask(at, MULTI)
     assert team_fakes == ["Plan", "Review"]
     assert "Use read.csv(), then library(ggplot2) and ggplot()." in _markdown(at)
-    assert TEAM_REVIEWED in [c.value for c in at.caption]
+    assert TEAM_REVIEWED in _markdown(at)
     assert any(e.label.startswith("Behind the scenes · tutor team") for e in at.expander)
     assert "Fixed 1 thing: Added the missing library(ggplot2) line" in _markdown(at)
     assert db.tables["usage"][0]["messages"] == 3

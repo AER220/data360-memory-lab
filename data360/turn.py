@@ -17,10 +17,10 @@ class Turn:
 
 def prepare_turn(mm: MemoryManager, learner: str, question: str, history: list[dict] | None, memory_on: bool,
                  use_refs: bool = True, learner_label: str | None = None, tutor: bool = False,
-                 attachment: str = "", search_text: str = "") -> Turn:
+                 attachment: str = "", search_text: str = "", touch: bool = True) -> Turn:
     memory_error = False
     try:
-        ctx = mm.context(learner, question, touch=True) if memory_on else None
+        ctx = mm.context(learner, question, touch=touch) if memory_on else None
     except Exception:
         ctx, memory_error = None, True
     refs = knowledge.search(f"{question} {search_text}".strip()) if use_refs else []

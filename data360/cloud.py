@@ -58,6 +58,18 @@ def memory_enabled(client, user_id: str) -> bool:
     return bool(rows[0]["memory_enabled"]) if rows else True
 
 
+def display_name(client, user_id: str) -> str:
+    rows = client.table("profiles").select("display_name").eq("user_id", user_id).execute().data
+    return str(rows[0].get("display_name") or "") if rows else ""
+
+
+def set_display_name(client, user_id: str, name: str) -> str:
+    name = " ".join((name or "").split())[:30]
+    client.table("profiles").update({"display_name": name or None, "updated_at": _now()}) \
+        .eq("user_id", user_id).execute()
+    return name
+
+
 def set_memory_enabled(client, user_id: str, on: bool) -> None:
     client.table("profiles").update({"memory_enabled": bool(on), "updated_at": _now()}).eq("user_id", user_id).execute()
 

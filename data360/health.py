@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import time
-
 import streamlit as st
 
-from .auth import SUPABASE, backend
+from .auth import SUPABASE, backend, start_guest
 from .config import setting
 from .paths import logo
 
@@ -29,9 +27,8 @@ def setup_page() -> None:
     st.error("The tutor isn't set up yet: some settings are not configured, so accounts are switched off.")
     st.markdown("Missing settings (add them in the app's secrets): " +
                 ", ".join(f"`{name}`" for name in missing_required()))
-    st.caption("You can still look around with the demo.")
-    if st.button("Try the demo"):
-        st.session_state["demo_mode"] = True
-        st.session_state["_demo_seen"] = time.time()
+    st.caption("You can still try the tutor as a guest.")
+    if st.button("Try it as a guest"):
+        start_guest()
         st.rerun()
     st.page_link("product/about.py", label="About & privacy", icon="🔒")

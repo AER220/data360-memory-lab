@@ -36,8 +36,8 @@ def test_setup_page_names_missing_settings_only(supa, monkeypatch):
     text = " ".join(m.value for m in at.markdown)
     assert "`SUPABASE_ANON_KEY`" in text and "SUPABASE_URL" not in text
     assert "example-project" not in text and "Sign in" not in [b.label for b in at.button]
-    next(b for b in at.button if b.label == "Try the demo").click().run()
-    assert any(t.value == "Data360-Memory" for t in at.title)
+    next(b for b in at.button if b.label == "Try it as a guest").click().run()
+    assert any("as a guest" in i.value for i in at.info)
 
 
 def test_about_page_is_readable_before_signing_in(supa):

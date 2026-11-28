@@ -107,3 +107,35 @@ def test_cookie_script_only_writes_safe_tokens():
     assert 'd360_session=rt-abc_123.XYZ; Max-Age=604800; Path=/; Secure; SameSite=Strict' in ok
     bad = session_cookie.cookie_script("set", 'x"; alert(1); //')
     assert "Max-Age=0" in bad and "alert" not in bad
+
+
+def test_cookie_is_written_on_every_run_so_a_page_swap_cannot_lose_it(env):
+    at = _sign_in(_app(), keep=True)
+    before = len(env.writes)
+    at.run()
+    at.run()
+    assert len(env.writes) >= before + 2 and set(_set_tokens(env.writes)) == {"rt-user-1-0001"}
+
+
+def test_longer_supabase_style_tokens_are_accepted():
+    long_token = "v1." + "Ab9_-" * 200
+    assert session_cookie.TOKEN.match(long_token)
+    assert f"d360_session={long_token};" in session_cookie.cookie_script("set", long_token)
+
+
+def test_diagnostics_never_show_the_token():
+    def page():
+        import streamlit as st
+
+        from data360.session_cookie import diagnostics
+
+        st.write(str(diagnostics()))
+
+    at = AppTest.from_function(page)
+    at.session_state["_cookie_state"] = ("set", "rt-very-secret-token")
+    at.session_state["_cookie_seen"] = True
+    at.session_state["_keep"] = True
+    at.run()
+    shown = at.markdown[0].value
+    assert "rt-very-secret-token" not in shown
+    assert "'cookie seen at page load': 'yes'" in shown and "'cookie wanted': 'yes'" in shown

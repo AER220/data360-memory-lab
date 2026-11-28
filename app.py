@@ -4,9 +4,9 @@ import streamlit as st
 
 from data360.auth import account_page, ensure_fresh, restore_session
 from data360.health import setup_page
-from data360.navigation import ABOUT_PAGE, PRODUCT, SETUP, SIGN_IN, nav_mode, page_specs
+from data360.navigation import ABOUT_PAGE, GUEST, PRODUCT, SETUP, SIGN_IN, nav_mode, page_specs
 from data360.paths import LOGO_FILE, logo
-from data360.session_cookie import flush
+from data360.session_cookie import sync
 
 # Page settings are set once here, in the entry point, before any page runs.
 st.set_page_config(page_title="Data360-Memory", page_icon=logo(), layout="wide")
@@ -14,7 +14,7 @@ if LOGO_FILE.exists():
     st.logo(str(LOGO_FILE), size="large")
 restore_session()
 ensure_fresh()
-flush()
+sync()
 # I list the pages explicitly with st.navigation so their order, titles and icons are fixed, instead
 # of depending on file names.
 mode = nav_mode()
@@ -26,7 +26,7 @@ elif mode == SETUP:
 else:
     nav = st.navigation([st.Page(path, title=title, icon=icon, default=default)
                          for path, title, icon, default in page_specs(mode)],
-                        position="hidden" if mode == PRODUCT else "sidebar")
+                        position="hidden" if mode in (PRODUCT, GUEST) else "sidebar")
 # Run whichever page the user selected. Every page draws the shared sidebar, including the model
 # switch.
 nav.run()

@@ -11,7 +11,7 @@ toolbarMode = "minimal"
 showErrorDetails = "none"
 
 [theme]
-primaryColor = "#D44500"
+primaryColor = "#2563C0"
 backgroundColor = "#FBF8F3"
 secondaryBackgroundColor = "#EAF0F6"
 textColor = "#1C2430"

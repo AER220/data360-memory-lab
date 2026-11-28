@@ -10,7 +10,7 @@ from .paths import logo
 
 SQLITE, SUPABASE = "sqlite", "supabase"
 CONFIRM_EMAIL = "Account created. Check your email to confirm it, then sign in."
-DEMO_IDLE_SECONDS = 30 * 60
+GUEST_IDLE_SECONDS = 30 * 60
 REFRESH_MARGIN_SECONDS = 60
 KEEP_HELP = "Stay signed in on this browser for up to 7 days. Leave this unticked on shared or lab computers."
 
@@ -45,21 +45,30 @@ def current_user() -> dict | None:
     return st.session_state.get("sb_user")
 
 
-def in_demo_mode() -> bool:
+def start_guest() -> None:
+    st.session_state["guest_mode"] = True
+    st.session_state["_guest_seen"] = time.time()
+
+
+def leave_guest() -> None:
+    for key in ("guest_mode", "_guest_seen", "guest_chat", "guest_used"):
+        st.session_state.pop(key, None)
+
+
+def in_guest_mode() -> bool:
     ss = st.session_state
-    if not ss.get("demo_mode"):
+    if not ss.get("guest_mode"):
         return False
     now = time.time()
-    if now - ss.get("_demo_seen", now) > DEMO_IDLE_SECONDS:
-        ss.pop("demo_mode", None)
-        ss.pop("_demo_seen", None)
+    if now - ss.get("_guest_seen", now) > GUEST_IDLE_SECONDS:
+        leave_guest()
         return False
-    ss["_demo_seen"] = now
+    ss["_guest_seen"] = now
     return True
 
 
 def needs_sign_in() -> bool:
-    return backend() == SUPABASE and not in_demo_mode() and current_user() is None
+    return backend() == SUPABASE and not in_guest_mode() and current_user() is None
 
 
 def _error(exc: Exception) -> str:
@@ -78,7 +87,7 @@ def _remember(resp, keep: bool = False) -> bool:
     ss["_rt"] = getattr(session, "refresh_token", "") or ""
     ss["_keep"] = keep
     if keep:
-        session_cookie.schedule_write(ss["_rt"])
+        session_cookie.want_cookie(ss["_rt"])
     return True
 
 
@@ -106,20 +115,21 @@ def sign_up(email: str, password: str, keep: bool = False) -> tuple[bool, str]:
 
 def restore_session() -> None:
     ss = st.session_state
-    if backend() != SUPABASE or current_user() or ss.get("_restore_tried") or in_demo_mode() or not is_configured():
+    if ss.get("_restore_tried"):
         return
     ss["_restore_tried"] = True
     token = session_cookie.read_cookie()
-    if not token:
+    ss["_cookie_seen"] = bool(token)
+    if backend() != SUPABASE or current_user() or in_guest_mode() or not is_configured() or not token:
         return
     try:
         resp = get_client().auth.refresh_session(token)
     except Exception:
         ss.pop("sb_client", None)
-        session_cookie.schedule_clear()
+        session_cookie.want_no_cookie()
         return
     if not _remember(resp, keep=True):
-        session_cookie.schedule_clear()
+        session_cookie.want_no_cookie()
 
 
 def ensure_fresh() -> None:
@@ -138,7 +148,7 @@ def ensure_fresh() -> None:
     if token and token != ss.get("_rt"):
         ss["_rt"] = token
         if ss.get("_keep"):
-            session_cookie.schedule_write(token)
+            session_cookie.want_cookie(token)
 
 
 def reset_user_state() -> None:
@@ -157,7 +167,7 @@ def sign_out() -> None:
     reset_user_state()
     for key in ("sb_client", "sb_user", "_rt", "_keep"):
         st.session_state.pop(key, None)
-    session_cookie.schedule_clear()
+    session_cookie.want_no_cookie()
 
 
 def account_page() -> None:
@@ -192,10 +202,9 @@ def account_page() -> None:
                     st.rerun()
     st.page_link("product/about.py", label="About & privacy", icon="🔒")
     st.divider()
-    st.caption("Just looking?")
-    if st.button("Try the demo"):
-        st.session_state["demo_mode"] = True
-        st.session_state["_demo_seen"] = time.time()
+    st.caption("Just looking? Try the tutor with a sample learner. Nothing you type is saved.")
+    if st.button("Try it as a guest"):
+        start_guest()
         st.rerun()
 
 
@@ -207,10 +216,4 @@ def account_sidebar() -> None:
         st.sidebar.text(f"Signed in as {user['email']}")
         if st.sidebar.button("Sign out", width="stretch"):
             sign_out()
-            st.rerun()
-    elif in_demo_mode():
-        st.sidebar.info("Demo mode: fictional learners on SQLite.")
-        if st.sidebar.button("Leave demo mode", width="stretch"):
-            st.session_state.pop("demo_mode", None)
-            st.session_state.pop("_demo_seen", None)
             st.rerun()

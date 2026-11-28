@@ -20,7 +20,9 @@ def test_group_chats_today_week_older():
              {"id": "c", "updated_at": "2026-10-01T09:00:00+00:00"},
              {"id": "d", "updated_at": "2026-11-21T09:00:00+00:00"}]
     groups = [(label, [c["id"] for c in items]) for label, items in group_chats(chats, now)]
-    assert groups == [("Today", ["a"]), ("Previous 7 days", ["b", "d"]), ("Older", ["c"])]
+    assert groups == [("Today", ["a"]), ("Earlier", ["b", "c", "d"])]
+    chats.append({"id": "y", "updated_at": "2026-11-27T22:00:00+00:00"})
+    assert [label for label, _ in group_chats(chats, now)] == ["Today", "Yesterday", "Earlier"]
     assert group_chats([], now) == []
 
 

@@ -48,6 +48,16 @@ def mm(request, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def full_error_details_in_tests():
+    from streamlit import config as st_config
+
+    before = st_config.get_option("client.showErrorDetails")
+    st_config.set_option("client.showErrorDetails", "full")
+    yield
+    st_config.set_option("client.showErrorDetails", before)
+
+
+@pytest.fixture(autouse=True)
 def no_real_secrets_file(monkeypatch, tmp_path):
     from data360 import config
 

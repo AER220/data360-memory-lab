@@ -51,7 +51,7 @@ def test_sqlite_backend_has_no_account_screen(monkeypatch, tmp_path):
     monkeypatch.chdir(ROOT)
     at = _app()
     assert not at.exception
-    assert not {"Sign in", "Sign out", "Try the demo"} & _labels(at)
+    assert not {"Sign in", "Sign out", "Try it as a guest"} & _labels(at)
     assert any(t.value == "Data360-Memory" for t in at.title)
 
 
@@ -59,7 +59,7 @@ def test_supabase_backend_locks_the_app(fake_supabase):
     at = _app()
     assert not at.exception
     assert [t.value for t in at.title] == [SIGN_IN_TITLE]
-    assert {"Sign in", "Create account", "Try the demo"} <= _labels(at)
+    assert {"Sign in", "Create account", "Try it as a guest"} <= _labels(at)
     assert fake_supabase.created == []
 
 
@@ -103,16 +103,17 @@ def test_sign_out_returns_to_account_screen(fake_supabase):
     assert "sb_user" not in at.session_state and "sb_client" not in at.session_state
 
 
-def test_demo_mode_opens_app_without_sign_in(fake_supabase):
+def test_guest_opens_product_chat_not_the_lab(fake_supabase):
     at = _app()
-    next(b for b in at.button if b.label == "Try the demo").click().run()
+    next(b for b in at.button if b.label == "Try it as a guest").click().run()
     assert not at.exception
-    assert any(t.value == "Data360-Memory" for t in at.title)
-    assert any("Demo mode" in i.value for i in at.sidebar.info)
+    assert any("as a guest" in i.value for i in at.info)
+    assert not any(t.value == "Data360-Memory" for t in at.title)
+    assert not [s for s in at.sidebar.selectbox if s.label == "Provider"]
+    assert not any(t.label == "Admin password" for t in at.text_input)
     assert fake_supabase.created == []
-    next(b for b in at.button if b.label == "Leave demo mode").click().run()
-    assert "demo_mode" not in at.session_state
-    at.switch_page("app.py").run()
+    next(b for b in at.button if b.label == "Create a free account").click().run()
+    assert "guest_mode" not in at.session_state
     assert [t.value for t in at.title] == [SIGN_IN_TITLE]
 
 
@@ -122,8 +123,8 @@ def test_missing_config_shows_message_and_demo_still_works(fake_supabase, monkey
     assert not at.exception
     assert any("not configured" in e.value for e in at.error)
     assert "Sign in" not in _labels(at)
-    next(b for b in at.button if b.label == "Try the demo").click().run()
-    assert any(t.value == "Data360-Memory" for t in at.title)
+    next(b for b in at.button if b.label == "Try it as a guest").click().run()
+    assert any("as a guest" in i.value for i in at.info)
 
 
 def test_auth_never_mentions_service_role():
@@ -148,27 +149,27 @@ def test_backend_found_from_any_working_folder(monkeypatch, tmp_path):
     assert auth.backend() == auth.SQLITE
 
 
-def test_demo_mode_ends_after_idle_time():
+def test_guest_mode_ends_after_idle_time():
     def page():
         import streamlit as st
 
-        from data360.auth import in_demo_mode
+        from data360.auth import in_guest_mode
 
-        st.write(f"demo={in_demo_mode()}")
+        st.write(f"demo={in_guest_mode()}")
 
     import time
 
     at = AppTest.from_function(page)
-    at.session_state["demo_mode"] = True
-    at.session_state["_demo_seen"] = time.time() - 60
+    at.session_state["guest_mode"] = True
+    at.session_state["_guest_seen"] = time.time() - 60
     at.run()
     assert at.markdown[0].value == "demo=True"
-    at.session_state["_demo_seen"] = time.time() - 31 * 60
+    at.session_state["_guest_seen"] = time.time() - 31 * 60
     at.run()
-    assert at.markdown[0].value == "demo=False" and "demo_mode" not in at.session_state
+    assert at.markdown[0].value == "demo=False" and "guest_mode" not in at.session_state
 
 
-def test_try_the_demo_starts_the_idle_clock(fake_supabase):
+def test_try_as_guest_starts_the_idle_clock(fake_supabase):
     at = _app()
-    next(b for b in at.button if b.label == "Try the demo").click().run()
-    assert at.session_state["demo_mode"] is True and "_demo_seen" in at.session_state
+    next(b for b in at.button if b.label == "Try it as a guest").click().run()
+    assert at.session_state["guest_mode"] is True and "_guest_seen" in at.session_state

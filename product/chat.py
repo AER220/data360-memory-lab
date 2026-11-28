@@ -3,9 +3,9 @@ import streamlit as st
 from data360 import agent, cloud, knowledge, media, memory_writer, quiz, team
 from data360.answer import OFFLINE, ReplyStream, default_model, default_provider
 from data360.auth import current_user, get_client
-from data360.product_ui import (EXAMPLES, GREETING, LOGO, NOT_CONFIGURED, TEAM_BUTTON, open_chat,
-                                read_aloud_button, render_image_tag, render_memory_note, render_quiz, render_sources,
-                                render_team, render_used, setup_page, source_list)
+from data360.product_ui import (LOGO, NOT_CONFIGURED, TEAM_BUTTON, apply_prefill, open_chat, read_aloud_button,
+                                render_image_tag, render_labels, render_memory_note, render_quiz, render_sources,
+                                render_team, render_welcome, setup_page, source_list, user_avatar)
 from data360.sources import strip_model_sources
 from data360.turn import prepare_turn
 from data360.ui import manager
@@ -75,18 +75,11 @@ def _memory_watch(message: dict) -> None:
         st.rerun(scope="app")
 
 
-clicked = None
-if not messages:
-    st.markdown(f'<div class="d360-greeting">{GREETING}</div>', unsafe_allow_html=True)
-    with st.container(key="examples"):
-        cols = st.columns(2)
-        for i, example in enumerate(EXAMPLES):
-            if cols[i % 2].button(example, key=f"example_{i}", width="stretch"):
-                clicked = example
+clicked = render_welcome(ss.get("display_name")) if not messages else None
 
 for i, msg in enumerate(messages):
     is_tutor = msg["role"] == "assistant"
-    with st.chat_message(msg["role"], avatar=LOGO if is_tutor else None):
+    with st.chat_message(msg["role"], avatar=LOGO if is_tutor else user_avatar()):
         st.markdown(msg["content"])
         if not is_tutor:
             render_image_tag(msg.get("image"))
@@ -96,7 +89,7 @@ for i, msg in enumerate(messages):
             render_quiz(msg, chat["id"])
             render_sources(msg.get("sources"), key=f"{chat['id']}_{i}",
                            general_label=msg.get("answered_by") != "offline template", web=msg.get("web"))
-            render_used(msg.get("tools_used"))
+            render_labels(msg, general_label=msg.get("answered_by") != "offline template")
             render_team(msg.get("team"))
             if ss.get("read_aloud"):
                 read_aloud_button(msg["content"])
@@ -164,6 +157,7 @@ team_request = ss.pop("_team_request", None)
 team_image = ss.pop("_team_image", None)
 if "_pending_transcript" in ss:
     ss["chat_box"] = ss.pop("_pending_transcript")
+apply_prefill()
 if "_voice_note" in ss:
     st.caption(" ".join(["🎙️ Your words are in the message box. Edit them if you like, then send.",
                          ss.pop("_voice_note")]).strip())
@@ -191,7 +185,7 @@ if question:
                    f"{team.TEAM_MIN_MESSAGES}.")
     else:
         if not force_team:
-            with st.chat_message("user"):
+            with st.chat_message("user", avatar=user_avatar()):
                 st.markdown(question)
                 render_image_tag(image_info)
         attachment = media.image_block(image_info)

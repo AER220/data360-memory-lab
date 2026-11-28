@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+from data360 import session_cookie
 from data360.auth import current_user
 from data360.product_ui import is_developer, setup_page
 from data360.timeutil import parse
@@ -97,6 +98,8 @@ if is_developer():
             st.code(str(last["prompt"]), language="text")
         else:
             st.caption("Ask something in Chat to see what was retrieved and the exact prompt.")
+        st.markdown("**Sign-in session**")
+        st.dataframe(pd.DataFrame([session_cookie.diagnostics()]), width="stretch", hide_index=True)
         st.markdown("**All records, including history**")
         st.dataframe(pd.DataFrame([{"id": m.memory_id, "state": "current" if mm.is_valid(m) else
                                     ("superseded" if m.valid_to else m.status), "type": m.memory_type, "text": m.text}

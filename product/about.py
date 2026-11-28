@@ -1,15 +1,17 @@
 import streamlit as st
 
-from data360.auth import current_user
+from data360.auth import current_user, in_guest_mode
 from data360.cloud import DAILY_LIMIT
 from data360.paths import logo
-from data360.product_ui import ensure_profile_loaded, inject_css, product_sidebar
+from data360.product_ui import ensure_profile_loaded, guest_sidebar, inject_css, product_sidebar
 
 st.set_page_config(page_title="About & privacy · Data360 R Tutor", page_icon=logo(), layout="centered")
 inject_css()
 if current_user():
     ensure_profile_loaded()
     product_sidebar("about")
+elif in_guest_mode():
+    guest_sidebar()
 
 st.title("About & privacy")
 st.markdown("""
@@ -24,9 +26,14 @@ have to repeat yourself every time.
   recurring mistakes, with a history of changes. You can see, edit and delete every one in **My memory**.
 - **Your quiz answers:** so the Progress page can show how you're doing.
 - **Usage counts:** how many messages you send each day (the limit is {limit} a day, so the service stays free).
-- **Settings:** whether memory is on.
+- **Settings:** whether memory is on, and the name you'd like the tutor to use, if you give one (it is only
+  shown in the greeting and never sent to the AI).
 - **A sign-in cookie, only if you tick "Keep me signed in":** it keeps you signed in on that browser for up to
   7 days and is removed when you sign out.
+
+### Guests
+"Try it as a guest" uses a fictional sample learner, Sam. Nothing a guest types is saved, and guests get a few
+messages per visit.
 
 ### What we never store
 - **Images and voice recordings.** We keep only the text the tutor read from an image, with personal details

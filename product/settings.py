@@ -16,6 +16,14 @@ def _memory_changed():
     cloud.set_memory_enabled(client, user["id"], ss["memory_on"])
 
 
+def _name_changed():
+    ss["display_name"] = cloud.set_display_name(client, user["id"], ss["_settings_name"])
+
+
+st.subheader("Your name")
+st.text_input("What should the tutor call you?", value=ss.get("display_name", ""), key="_settings_name",
+              max_chars=30, on_change=_name_changed, help="Used in the greeting. It is never sent to the AI.")
+
 st.subheader("Memory")
 st.toggle("Remember things about me between chats", value=ss.get("memory_on", True), key="_settings_memory",
           on_change=_memory_changed)
