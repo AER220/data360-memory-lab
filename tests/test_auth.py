@@ -9,6 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
 GOOD_PASSWORD = "right-password"
+SIGN_IN_TITLE = "🧠 Data360 R Tutor"
 
 
 @pytest.fixture()
@@ -50,22 +51,23 @@ def test_sqlite_backend_has_no_account_screen(monkeypatch, tmp_path):
     monkeypatch.chdir(ROOT)
     at = _app()
     assert not at.exception
-    assert not {"Sign in", "Sign out", "Continue in demo mode"} & _labels(at)
+    assert not {"Sign in", "Sign out", "Try the demo"} & _labels(at)
     assert any(t.value == "Data360-Memory" for t in at.title)
 
 
 def test_supabase_backend_locks_the_app(fake_supabase):
     at = _app()
     assert not at.exception
-    assert [t.value for t in at.title] == ["Sign in to Data360"]
-    assert {"Sign in", "Create account", "Continue in demo mode"} <= _labels(at)
+    assert [t.value for t in at.title] == [SIGN_IN_TITLE]
+    assert {"Sign in", "Create account", "Try the demo"} <= _labels(at)
     assert fake_supabase.created == []
 
 
 def test_sign_in_shows_email_and_keeps_one_client(fake_supabase):
     at = _sign_in(_app())
     assert not at.exception
-    assert any(t.value == "Data360-Memory" for t in at.title)
+    assert any("What would you like to learn in R today?" in m.value for m in at.markdown)
+    assert not any(t.value == "Data360-Memory" for t in at.title)
     assert any("ann@example.com" in t.value for t in at.sidebar.text)
     assert "Sign out" in _labels(at)
     at.run()
@@ -77,7 +79,7 @@ def test_wrong_password_stays_locked(fake_supabase):
     at = _sign_in(_app(), password="wrong")
     assert not at.exception
     assert any("Invalid login credentials" in e.value for e in at.error)
-    assert [t.value for t in at.title] == ["Sign in to Data360"]
+    assert [t.value for t in at.title] == [SIGN_IN_TITLE]
     assert "Sign out" not in _labels(at)
 
 
@@ -89,7 +91,7 @@ def test_sign_up_asks_to_confirm_email(fake_supabase):
     assert not at.exception
     assert any("Check your email" in s.value for s in at.success)
     assert ("sign_up", "new@example.com") in fake_supabase.log
-    assert [t.value for t in at.title] == ["Sign in to Data360"]
+    assert [t.value for t in at.title] == [SIGN_IN_TITLE]
 
 
 def test_sign_out_returns_to_account_screen(fake_supabase):
@@ -97,14 +99,13 @@ def test_sign_out_returns_to_account_screen(fake_supabase):
     next(b for b in at.button if b.label == "Sign out").click().run()
     assert not at.exception
     assert ("sign_out", None) in fake_supabase.log
-    at.switch_page("app.py").run()
-    assert [t.value for t in at.title] == ["Sign in to Data360"]
+    assert [t.value for t in at.title] == [SIGN_IN_TITLE]
     assert "sb_user" not in at.session_state and "sb_client" not in at.session_state
 
 
 def test_demo_mode_opens_app_without_sign_in(fake_supabase):
     at = _app()
-    next(b for b in at.button if b.label == "Continue in demo mode").click().run()
+    next(b for b in at.button if b.label == "Try the demo").click().run()
     assert not at.exception
     assert any(t.value == "Data360-Memory" for t in at.title)
     assert any("Demo mode" in i.value for i in at.sidebar.info)
@@ -112,7 +113,7 @@ def test_demo_mode_opens_app_without_sign_in(fake_supabase):
     next(b for b in at.button if b.label == "Leave demo mode").click().run()
     assert "demo_mode" not in at.session_state
     at.switch_page("app.py").run()
-    assert [t.value for t in at.title] == ["Sign in to Data360"]
+    assert [t.value for t in at.title] == [SIGN_IN_TITLE]
 
 
 def test_missing_config_shows_message_and_demo_still_works(fake_supabase, monkeypatch):
@@ -121,7 +122,7 @@ def test_missing_config_shows_message_and_demo_still_works(fake_supabase, monkey
     assert not at.exception
     assert any("not configured" in e.value for e in at.error)
     assert "Sign in" not in _labels(at)
-    next(b for b in at.button if b.label == "Continue in demo mode").click().run()
+    next(b for b in at.button if b.label == "Try the demo").click().run()
     assert any(t.value == "Data360-Memory" for t in at.title)
 
 

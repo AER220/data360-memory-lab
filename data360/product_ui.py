@@ -1,0 +1,172 @@
+from __future__ import annotations
+
+import html
+from datetime import datetime, timedelta, timezone
+
+import streamlit as st
+
+from . import cloud
+from .auth import current_user, get_client, sign_out
+from .sources import cited_ids
+from .timeutil import parse
+
+PRODUCT_NAME = "Data360 R Tutor"
+TAGLINE = "Your R tutor that remembers you."
+LOGO = "🧠"
+CHAT_PAGE = "product/chat.py"
+MEMORY_PAGE = "product/memory.py"
+PROGRESS_PAGE = "product/progress.py"
+SETTINGS_PAGE = "product/settings.py"
+EXAMPLES = [
+    "Explain dplyr::filter with an example",
+    "Why does my ggplot show nothing?",
+    "Quiz me on data frames",
+    "What is the difference between <- and =?",
+]
+GREETING = "Hi! What would you like to learn in R today?"
+
+CSS = """
+<style>
+#MainMenu, footer, [data-testid="stDecoration"] {visibility: hidden; height: 0;}
+.block-container {max-width: 820px; padding-top: 2.2rem;}
+.st-key-examples button {min-height: 4.6rem; text-align: left; justify-content: flex-start; white-space: normal;
+    border-radius: 14px;}
+.st-key-examples button p {font-size: 0.95rem;}
+.d360-greeting {text-align: center; font-size: 1.6rem; font-weight: 600; margin: 3.5rem 0 1.5rem 0;}
+.d360-brand {font-size: 1.15rem; font-weight: 700; margin-bottom: 0;}
+.d360-chips {display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0 0.4rem 0;}
+.d360-chip {display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem;
+    border: 1px solid rgba(28, 36, 48, 0.18); background: rgba(234, 240, 246, 0.9); color: #1C2430;
+    text-decoration: none;}
+.d360-chip:hover {border-color: #D44500; color: #D44500;}
+.d360-remember {font-size: 0.92rem;}
+section[data-testid="stSidebar"] .stButton button {justify-content: flex-start; text-align: left;}
+</style>
+"""
+
+
+def inject_css() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def group_chats(chats: list[dict], now: datetime | None = None) -> list[tuple[str, list[dict]]]:
+    today = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).date()
+    groups = {"Today": [], "Previous 7 days": [], "Older": []}
+    for c in chats:
+        day = parse(c.get("updated_at")).astimezone(timezone.utc).date()
+        if day >= today:
+            groups["Today"].append(c)
+        elif day >= today - timedelta(days=7):
+            groups["Previous 7 days"].append(c)
+        else:
+            groups["Older"].append(c)
+    return [(label, items) for label, items in groups.items() if items]
+
+
+def source_list(answer_text: str, references: list[dict]) -> list[dict]:
+    cited = cited_ids(answer_text)
+    return [{"id": r.get("chunk_id", ""), "title": r.get("title", ""), "url": r.get("source_url", ""),
+             "kind": r.get("kind", ""), "cited": r.get("chunk_id") in cited} for r in references]
+
+
+def _chip(s: dict) -> str:
+    label = html.escape(f"{s.get('id', '')} · {(s.get('title') or '')[:48]}")
+    url = s.get("url") or ""
+    if url.startswith(("https://", "http://")):
+        return f'<a class="d360-chip" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{label}</a>'
+    return f'<span class="d360-chip">{label}</span>'
+
+
+def _chips(sources: list[dict]) -> str:
+    return '<div class="d360-chips">' + "".join(_chip(s) for s in sources) + "</div>"
+
+
+def render_sources(sources: list[dict] | None, key: str) -> None:
+    if not sources:
+        return
+    cited = [s for s in sources if s.get("cited")]
+    others = [s for s in sources if not s.get("cited")]
+    with st.expander(f"Sources · {len(cited)}" if cited else "Notes checked", expanded=False):
+        if cited:
+            st.markdown(_chips(cited), unsafe_allow_html=True)
+        if others and st.toggle("Other notes checked", key=f"others_{key}"):
+            st.markdown(_chips(others), unsafe_allow_html=True)
+
+
+def ensure_profile_loaded() -> None:
+    ss, user = st.session_state, current_user()
+    if user and not ss.get("_profile_loaded"):
+        ss["memory_on"] = cloud.memory_enabled(get_client(), user["id"])
+        ss["_profile_loaded"] = True
+
+
+def open_chat(chat_id: str | None) -> None:
+    ss, client = st.session_state, get_client()
+    ss["cloud_chat"] = {"id": chat_id, "messages": cloud.load_messages(client, chat_id) if chat_id else []}
+    uid = current_user()["id"]
+    ss.setdefault("pending", {}).pop(uid, None)
+    ss.setdefault("last", {}).pop(uid, None)
+    ss.pop("_confirm_chat_delete", None)
+
+
+def _go_to_chat(active: str) -> None:
+    if active == "chat":
+        st.rerun()
+    st.switch_page(CHAT_PAGE)
+
+
+def product_sidebar(active: str) -> None:
+    ss, user, client = st.session_state, current_user(), get_client()
+    ss.setdefault("cloud_chat", {"id": None, "messages": []})
+    sb = st.sidebar
+    sb.markdown(f'<p class="d360-brand">{LOGO} {PRODUCT_NAME}</p>', unsafe_allow_html=True)
+    if sb.button("+ New chat", type="primary", width="stretch", key="new_chat"):
+        open_chat(None)
+        _go_to_chat(active)
+    current_id = ss["cloud_chat"]["id"]
+    for label, items in group_chats(cloud.list_chats(client)):
+        sb.caption(label)
+        for c in items:
+            cid = c["id"]
+            left, right = sb.columns([6, 1], vertical_alignment="center")
+            if left.button(c["title"], key=f"chat_{cid}", width="stretch",
+                           type="secondary" if cid != current_id else "primary"):
+                open_chat(cid)
+                _go_to_chat(active)
+            with right.popover("⋯", key=f"menu_{cid}"):
+                new_title = st.text_input("Rename", value=c["title"], key=f"rename_{cid}")
+                if st.button("Save name", key=f"save_{cid}", width="stretch"):
+                    cloud.rename_chat(client, cid, new_title)
+                    st.rerun()
+                if ss.get("_confirm_chat_delete") != cid:
+                    if st.button("Delete chat", key=f"delete_{cid}", width="stretch"):
+                        ss["_confirm_chat_delete"] = cid
+                        st.rerun()
+                else:
+                    st.caption("Delete this chat and its messages? This cannot be undone.")
+                    if st.button("Confirm delete", key=f"confirm_{cid}", type="primary", width="stretch"):
+                        cloud.delete_chat(client, cid)
+                        if cid == current_id:
+                            open_chat(None)
+                        ss.pop("_confirm_chat_delete", None)
+                        st.rerun()
+    sb.divider()
+    sb.page_link(CHAT_PAGE, label="Chat", icon="💬")
+    sb.page_link(MEMORY_PAGE, label="My memory", icon="🧠")
+    sb.page_link(PROGRESS_PAGE, label="Progress", icon="📈")
+    sb.page_link(SETTINGS_PAGE, label="Settings", icon="⚙️")
+    sb.divider()
+    sb.text(user["email"])
+    if sb.button("Sign out", width="stretch", key="sign_out"):
+        sign_out()
+        st.rerun()
+
+
+def setup_page(active: str) -> None:
+    st.set_page_config(page_title=PRODUCT_NAME, page_icon=LOGO, layout="centered")
+    inject_css()
+    if current_user() is None:
+        st.info("You are signed out.")
+        st.stop()
+    ensure_profile_loaded()
+    product_sidebar(active)

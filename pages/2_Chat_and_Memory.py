@@ -5,13 +5,10 @@ import uuid
 import pandas as pd
 import streamlit as st
 
-from data360 import cloud, knowledge
 from data360.answer import MEMORY_NOTE, reply
-from data360.auth import current_user, get_client
-from data360.config import has
 from data360.extract import propose
-from data360.prompting import build_prompt
 from data360.timeutil import iso, now
+from data360.turn import prepare_turn
 from data360.ui import DISCLAIMER, NEW_USER, clean_user_id, llm_choice, manager, sidebar, visible_learners
 
 st.set_page_config(page_title="Chat and Memory", page_icon="💬", layout="wide")
@@ -36,81 +33,60 @@ ss.setdefault("last", {})
 # every classmate's user, so on the shared class app nobody browses other people's memory by
 # accident. A returning classmate types the same name again to get their memory back. This is a
 # convenience, not a login: anyone who knows a name can open it, which the caption says.
-user = current_user()
-client = get_client() if user else None
-ss.setdefault("cloud_chat", {"id": None, "messages": []})
-if user is None:
-    ss.setdefault("my_users", [])
-    learners = visible_learners(mm, ss["my_users"])
-    options = learners + [NEW_USER]
-    if ss.get("learner_pick") not in options:
-        ss["learner_pick"] = options[0]
-    # Before the box is drawn I copy my saved choice into the widget's own key when the widget has lost
-    # it (page change), holds a stale value, or the app asked to select a learner (after a first save).
-    if ss.pop("_force_learner", False) or ss.get("_learner_widget") not in options:
-        ss["_learner_widget"] = ss["learner_pick"]
+ss.setdefault("my_users", [])
+learners = visible_learners(mm, ss["my_users"])
+options = learners + [NEW_USER]
+if ss.get("learner_pick") not in options:
+    ss["learner_pick"] = options[0]
+# Before the box is drawn I copy my saved choice into the widget's own key when the widget has lost
+# it (page change), holds a stale value, or the app asked to select a learner (after a first save).
+if ss.pop("_force_learner", False) or ss.get("_learner_widget") not in options:
+    ss["_learner_widget"] = ss["learner_pick"]
 
 
-    def _pick_learner():
-        ss["learner_pick"] = ss["_learner_widget"]
+def _pick_learner():
+    ss["learner_pick"] = ss["_learner_widget"]
 
 
-    c1, c2, c3 = st.columns([2, 2, 2])
-    choice = c1.selectbox("Learner", options, key="_learner_widget", on_change=_pick_learner,
-                          help="Pick a demo learner, or choose '+ new learner' to create your own user.")
-    if choice == NEW_USER:
-        # Creating a user is just typing a name: the user exists as soon as you chat. Every user sees the
-        # same shared R reference notes and has a private memory that starts empty.
-        # A random starting name, so two classmates who do not change it never share a memory.
-        ss.setdefault("new_learner_id", f"user_{uuid.uuid4().hex[:4]}")
-        new = c1.text_input("New learner id (pseudonym only)", value=ss["new_learner_id"],
-                            help="Letters, numbers, _ or -, up to 30 characters. Use a nickname, not your NetID. "
-                                 "Type the same name next time to get your memory back.")
-        clean = clean_user_id(new)
-        if new.strip() and clean != new.strip():
-            c1.caption(f"Using `{clean}` (only letters, numbers, _ and - are kept).")
-        ss["new_learner_id"] = clean or ss["new_learner_id"]
-        learner = ss["new_learner_id"]
-        if learner not in ss["my_users"]:
-            ss["my_users"].append(learner)
-        known = len(mm.store.list(learner))
-        c1.caption(f"Welcome back, `{learner}`: {known} memories found." if known else
-                   f"New user `{learner}`: your private memory is empty; the R reference notes are ready.")
-    else:
-        learner = choice
+c1, c2, c3 = st.columns([2, 2, 2])
+choice = c1.selectbox("Learner", options, key="_learner_widget", on_change=_pick_learner,
+                      help="Pick a demo learner, or choose '+ new learner' to create your own user.")
+if choice == NEW_USER:
+    # Creating a user is just typing a name: the user exists as soon as you chat. Every user sees the
+    # same shared R reference notes and has a private memory that starts empty.
+    # A random starting name, so two classmates who do not change it never share a memory.
+    ss.setdefault("new_learner_id", f"user_{uuid.uuid4().hex[:4]}")
+    new = c1.text_input("New learner id (pseudonym only)", value=ss["new_learner_id"],
+                        help="Letters, numbers, _ or -, up to 30 characters. Use a nickname, not your NetID. "
+                             "Type the same name next time to get your memory back.")
+    clean = clean_user_id(new)
+    if new.strip() and clean != new.strip():
+        c1.caption(f"Using `{clean}` (only letters, numbers, _ and - are kept).")
+    ss["new_learner_id"] = clean or ss["new_learner_id"]
+    learner = ss["new_learner_id"]
+    if learner not in ss["my_users"]:
+        ss["my_users"].append(learner)
+    known = len(mm.store.list(learner))
+    c1.caption(f"Welcome back, `{learner}`: {known} memories found." if known else
+               f"New user `{learner}`: your private memory is empty; the R reference notes are ready.")
 else:
-    learners = [user["id"]]
-    c1, c2, c3 = st.columns([2, 2, 2])
-    learner = user["id"]
-    c1.text(f"Signed in as {user['email']}")
-    c1.caption("Your memories and chats belong to your account.")
+    learner = choice
 # Each chat gets a session id, so approved memories record which session they came from.
 ss.setdefault("session_ids", {})
 ss["session_ids"].setdefault(learner, f"live_{uuid.uuid4().hex[:4]}")
-if user is None:
-    if c2.button("Start a new session"):
-        ss["session_ids"][learner] = f"live_{uuid.uuid4().hex[:4]}"
-        ss["chat"][learner] = []
-    c2.caption(f"Session `{ss['session_ids'][learner]}`. Memories approved now carry this session id.")
-else:
-    if ss["cloud_chat"]["id"]:
-        ss["session_ids"][learner] = ss["cloud_chat"]["id"]
-    c2.caption("Use **New chat** in the sidebar to start a fresh chat. Past chats are listed there too.")
+if c2.button("Start a new session"):
+    ss["session_ids"][learner] = f"live_{uuid.uuid4().hex[:4]}"
+    ss["chat"][learner] = []
+c2.caption(f"Session `{ss['session_ids'][learner]}`. Memories approved now carry this session id.")
 # Memory on/off switch for the live comparison with a normal chatbot. Like the learner, the value
 # lives in my own session keys, so it survives switching provider, switching page and reruns; it only
 # changes when the learner flips it.
 ss.setdefault("memory_on", True)
 ss.setdefault("use_refs", True)
-if user and not ss.get("_profile_loaded"):
-    ss["memory_on"] = cloud.memory_enabled(client, user["id"])
-    ss["_memory_on_widget"] = ss["memory_on"]
-    ss["_profile_loaded"] = True
 
 
 def _flip(name):
     ss[name] = ss[f"_{name}_widget"]
-    if name == "memory_on" and user:
-        cloud.set_memory_enabled(client, user["id"], ss[name])
 
 
 memory_on = c3.toggle("Use long-term memory", value=ss["memory_on"], key="_memory_on_widget",
@@ -119,49 +95,7 @@ memory_on = c3.toggle("Use long-term memory", value=ss["memory_on"], key="_memor
 use_refs = c3.toggle("Use R reference notes (RAG)", value=ss["use_refs"], key="_use_refs_widget",
                      on_change=_flip, args=("use_refs",))
 
-if user and not has("OPENAI_API_KEY"):
-    st.warning("Long-term memory needs OPENAI_API_KEY in the app's secrets. Chats still work, without personal memory.")
-
-
-def _open_chat(chat_id):
-    ss["cloud_chat"] = {"id": chat_id, "messages": cloud.load_messages(client, chat_id) if chat_id else []}
-    ss["pending"].pop(learner, None)
-    ss["last"].pop(learner, None)
-    ss.pop("_confirm_chat_delete", None)
-    if chat_id:
-        ss["session_ids"][learner] = chat_id
-    else:
-        ss["session_ids"][learner] = f"live_{uuid.uuid4().hex[:4]}"
-
-
-if user:
-    st.sidebar.divider()
-    st.sidebar.markdown("**Your chats**")
-    if st.sidebar.button("New chat", type="primary", width="stretch"):
-        _open_chat(None)
-        st.rerun()
-    current_id = ss["cloud_chat"]["id"]
-    for c in cloud.list_chats(client):
-        if st.sidebar.button(c["title"], key=f"chat_{c['id']}", width="stretch",
-                             type="primary" if c["id"] == current_id else "secondary"):
-            _open_chat(c["id"])
-            st.rerun()
-    if current_id:
-        new_title = st.sidebar.text_input("Rename this chat", key=f"rename_{current_id}")
-        r1, r2 = st.sidebar.columns(2)
-        if r1.button("Rename", width="stretch") and new_title.strip():
-            cloud.rename_chat(client, current_id, new_title)
-            st.rerun()
-        if r2.button("Delete chat", width="stretch"):
-            ss["_confirm_chat_delete"] = current_id
-        if ss.get("_confirm_chat_delete") == current_id:
-            st.sidebar.warning("Delete this chat and its messages? This cannot be undone.")
-            if st.sidebar.button("Confirm delete chat", type="primary", width="stretch"):
-                cloud.delete_chat(client, current_id)
-                _open_chat(None)
-                st.rerun()
-
-if not learners and user is None:
+if not learners:
     st.info("Type a name in **New learner id** and start chatting to create your own user, or click "
             "**Load course set (3 learners)** in the sidebar for the demo learners.")
 
@@ -173,7 +107,7 @@ with chat_col:
                "`How do I make a word cloud?`, `I prefer comments on every line of R code.`, `What is my favourite colour?`")
     # Redraw the conversation, including any fallback warning and the 'Answered by' label of each
     # reply.
-    history = ss["cloud_chat"]["messages"] if user else ss["chat"].get(learner, [])
+    history = ss["chat"].get(learner, [])
     for msg in history:
         with st.chat_message(msg["role"]):
             if msg.get("warning"):
@@ -186,45 +120,24 @@ with chat_col:
                 st.caption(f"Answered by: {msg['answered_by']} | memory {mem}")
     question = st.chat_input("Ask Data360 an R question, or tell it something about you")
     # The memory loop for one question: retrieve, build the prompt, reply, then propose a memory.
-    if question and user and cloud.messages_today(client, user["id"]) >= cloud.DAILY_LIMIT:
-        st.warning(cloud.LIMIT_MESSAGE)
-        question = None
     if question:
         # Retrieve this learner's profile and top memories (only if memory is on). touch=True records
         # that they were used.
-        try:
-            ctx = mm.context(learner, question, touch=True) if memory_on else None
-        except Exception:
-            ctx = None
-            st.toast("Long-term memory is unavailable right now, so this answer uses no personal memory.")
-        refs = knowledge.search(question) if use_refs else []
         # The prompt is built before choosing a provider, so it is identical for offline, OpenAI and
         # Anthropic.
-        prompt = build_prompt(question, ctx, refs, memory_on=memory_on, budget=mm.policy.k, history=history,
-                              learner_label="me" if user else None)
+        turn = prepare_turn(mm, learner, question, history, memory_on, use_refs)
+        ctx, refs, prompt = turn.ctx, turn.refs, turn.prompt
         # Whatever is picked in the sidebar right now answers this turn; switching later does not
         # touch memory.
         chosen, model = llm_choice()
         with st.spinner(f"Writing the reply ({chosen}) ..."):
             ans = reply(question, prompt, ctx, refs, memory_on, provider_name=chosen, model=model)
-        turn = [
+        new_msgs = [
             {"role": "user", "content": question},
             # The stored reply ends with the Sources block (ids, titles, verified links).
             {"role": "assistant", "content": ans.full_text, "answered_by": ans.label, "warning": ans.warning,
              "memory_on": memory_on}]
-        if user:
-            chat = ss["cloud_chat"]
-            if chat["id"] is None:
-                chat["id"] = cloud.create_chat(client, user["id"], question)
-                ss["session_ids"][learner] = chat["id"]
-            for msg in turn:
-                cloud.add_message(client, user["id"], chat["id"], msg["role"], msg["content"],
-                                  {k: v for k, v in msg.items() if k not in ("role", "content")})
-            cloud.touch_chat(client, chat["id"])
-            cloud.record_usage(client)
-            chat["messages"].extend(turn)
-        else:
-            ss["chat"].setdefault(learner, []).extend(turn)
+        ss["chat"].setdefault(learner, []).extend(new_msgs)
         ss["last"][learner] = {"ctx": ctx, "prompt": prompt, "refs": refs, "answered_by": ans.label,
                                "requested": chosen, "warning": ans.warning, "memory_on": memory_on}
         # Propose a memory from the message, but do not save it. The learner decides below.

@@ -97,45 +97,10 @@ def sign_out() -> None:
         st.session_state.pop(key, None)
 
 
-def _privacy_sidebar() -> None:
-    ss = st.session_state
-    with st.sidebar.expander("Privacy"):
-        if ss.get("_privacy_msg"):
-            st.success(ss.pop("_privacy_msg"))
-        if st.button("Delete all my data", width="stretch"):
-            ss["_confirm_privacy"] = "data"
-        if st.button("Delete my account", width="stretch"):
-            ss["_confirm_privacy"] = "account"
-        confirm = ss.get("_confirm_privacy")
-        if confirm == "data":
-            st.warning("This deletes all your chats, messages, memories, memory log and quiz attempts. "
-                       "Your account stays. This cannot be undone.")
-            if st.button("Yes, delete all my data", type="primary", width="stretch"):
-                try:
-                    cloud.delete_my_data(get_client())
-                except Exception:
-                    st.error("Could not delete your data. Please try again.")
-                else:
-                    reset_user_state()
-                    ss["_privacy_msg"] = "All your data was deleted."
-                    st.rerun()
-        elif confirm == "account":
-            st.warning("This deletes your account and everything in it. This cannot be undone.")
-            if st.button("Yes, delete my account", type="primary", width="stretch"):
-                try:
-                    cloud.delete_my_account(get_client())
-                except Exception:
-                    st.error("Could not delete your account. Please try again.")
-                else:
-                    sign_out()
-                    st.rerun()
-        if confirm and st.button("Cancel", width="stretch"):
-            ss.pop("_confirm_privacy", None)
-            st.rerun()
-
-
 def account_page() -> None:
-    st.title("Sign in to Data360")
+    st.set_page_config(page_title="Data360 R Tutor", page_icon="🧠", layout="centered")
+    st.title("🧠 Data360 R Tutor")
+    st.caption("Your R tutor that remembers you.")
     if not is_configured():
         st.error("Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY to the app's secrets.")
     else:
@@ -161,7 +126,8 @@ def account_page() -> None:
                 else:
                     st.rerun()
     st.divider()
-    if st.button("Continue in demo mode"):
+    st.caption("Just looking?")
+    if st.button("Try the demo"):
         st.session_state["demo_mode"] = True
         st.rerun()
 
@@ -175,7 +141,6 @@ def account_sidebar() -> None:
         if st.sidebar.button("Sign out", width="stretch"):
             sign_out()
             st.rerun()
-        _privacy_sidebar()
     elif in_demo_mode():
         st.sidebar.info("Demo mode: fictional learners on SQLite.")
         if st.sidebar.button("Leave demo mode", width="stretch"):

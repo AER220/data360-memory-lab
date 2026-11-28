@@ -122,7 +122,7 @@ def describe(p: str, model: str = "") -> str:
 # can treat as untrusted user text, and that made answers inconsistent between providers.
 
 # I import each SDK only when it is used, so the offline app still runs if a package is missing.
-def _call_openai(prompt: str, model: str, timeout: int) -> str:
+def _openai_request(prompt: str, model: str, timeout: int):
     from openai import OpenAI
 
     system, user = split_prompt(prompt)
@@ -137,13 +137,26 @@ def _call_openai(prompt: str, model: str, timeout: int) -> str:
         kwargs["temperature"] = 0
     elif model.startswith(("gpt-5", "gpt-6", "o3", "o4")):
         kwargs["reasoning_effort"] = "low"
+    return client, kwargs
+
+
+def _call_openai(prompt: str, model: str, timeout: int) -> str:
+    client, kwargs = _openai_request(prompt, model, timeout)
     resp = client.chat.completions.create(**kwargs)
     return (resp.choices[0].message.content or "").strip()
 
 
+def _stream_openai(prompt: str, model: str, timeout: int):
+    client, kwargs = _openai_request(prompt, model, timeout)
+    for chunk in client.chat.completions.create(**kwargs, stream=True):
+        delta = chunk.choices[0].delta.content if chunk.choices else None
+        if delta:
+            yield delta
+
+
 # Anthropic's Messages API takes the system text as a separate `system` parameter and the rest as one
 # user message: the same two parts OpenAI gets.
-def _call_anthropic(prompt: str, model: str, timeout: int) -> str:
+def _anthropic_request(prompt: str, model: str, timeout: int):
     from anthropic import Anthropic
 
     system, user = split_prompt(prompt)
@@ -151,6 +164,19 @@ def _call_anthropic(prompt: str, model: str, timeout: int) -> str:
     kwargs = {"model": model, "max_tokens": 2048, "messages": [{"role": "user", "content": user}]}
     if system:
         kwargs["system"] = system
+    return client, kwargs
+
+
+def _stream_anthropic(prompt: str, model: str, timeout: int):
+    client, kwargs = _anthropic_request(prompt, model, timeout)
+    with client.messages.stream(**kwargs) as stream:
+        for text in stream.text_stream:
+            if text:
+                yield text
+
+
+def _call_anthropic(prompt: str, model: str, timeout: int) -> str:
+    client, kwargs = _anthropic_request(prompt, model, timeout)
     resp = client.messages.create(**kwargs)
     # Newer Claude models can return thinking blocks before the answer, so I keep only the text
     # blocks.
@@ -171,6 +197,7 @@ def _call_ollama(prompt: str, model: str, timeout: int) -> str:
 
 # A lookup table from provider name to the function that calls it.
 CALLS = {OPENAI: _call_openai, ANTHROPIC: _call_anthropic, OLLAMA: _call_ollama}
+STREAMS = {OPENAI: _stream_openai, ANTHROPIC: _stream_anthropic}
 
 
 # Sends the finished prompt to one provider. It raises on any problem; reply() decides what to do
@@ -320,6 +347,55 @@ def reply(question: str, prompt: str, ctx: Context | None, references: list[dict
         warning = (f"{describe(p, used_model)} failed ({_safe_error(exc)}). "
                    "Showing the offline template instead; memory was not affected.")
         return Reply(template_reply(question, ctx, references, memory_on), OFFLINE, "", p, warning, references=refs)
+
+
+def _chunks(text: str):
+    yield from re.findall(r"\S+\s*|\s+", text)
+
+
+class ReplyStream:
+    def __init__(self, question: str, prompt: str, ctx: Context | None, references: list[dict], memory_on: bool,
+                 provider_name: str | None = None, model: str | None = None, timeout: int = 60):
+        self.question, self.prompt, self.ctx, self.memory_on, self.timeout = question, prompt, ctx, memory_on, timeout
+        self.refs = list(references or [])
+        self.provider = provider_name or default_provider()
+        self.model = "" if self.provider == OFFLINE else ((model or "").strip() or default_model(self.provider))
+        self.result: Reply | None = None
+
+    def _template(self) -> str:
+        return template_reply(self.question, self.ctx, self.refs, self.memory_on)
+
+    def __iter__(self):
+        p, used = self.provider, self.model
+        if p == OFFLINE:
+            text = self._template()
+            yield from _chunks(text)
+            self.result = Reply(text, OFFLINE, "", OFFLINE, references=self.refs)
+            return
+        parts: list[str] = []
+        try:
+            if p not in CALLS:
+                raise RuntimeError("no LLM provider configured")
+            if p in KEY_NAMES and not has(KEY_NAMES[p]):
+                raise RuntimeError(f"{KEY_NAMES[p]} is not set")
+            pieces = STREAMS[p](self.prompt, used, self.timeout) if p in STREAMS else [CALLS[p](self.prompt, used, self.timeout)]
+            for piece in pieces:
+                parts.append(piece)
+                yield piece
+            text = "".join(parts).strip()
+            if not text:
+                raise RuntimeError("the provider returned an empty reply")
+            self.result = Reply(text, p, used, p, references=self.refs)
+        except Exception as exc:
+            if parts:
+                self.result = Reply("".join(parts).strip(), p, used, p,
+                                    f"{describe(p, used)} stopped early ({_safe_error(exc)}).", references=self.refs)
+                return
+            warning = (f"{describe(p, used)} failed ({_safe_error(exc)}). "
+                       "Showing the offline template instead; memory was not affected.")
+            text = self._template()
+            yield from _chunks(text)
+            self.result = Reply(text, OFFLINE, "", p, warning, references=self.refs)
 
 
 # Used by the evaluation to count honest 'I do not know' answers.

@@ -5,6 +5,9 @@ fileWatcherType = "none"
 [browser]
 gatherUsageStats = false
 
+[client]
+toolbarMode = "minimal"
+
 [theme]
 primaryColor = "#D44500"
 backgroundColor = "#FBF8F3"

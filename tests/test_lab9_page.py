@@ -111,7 +111,9 @@ def test_click_through_all_steps():
 
 # The navigation title in the entry point is the one Edouard asked for.
 def test_navigation_title():
-    assert 'title="Lab 9: Memory Lab"' in (ROOT / "app.py").read_text(encoding="utf-8")
+    from data360.navigation import ACADEMIC, page_specs
+
+    assert ("pages/5_Lab.py", "Lab 9: Memory Lab") in [(p, t) for p, t, _, _ in page_specs(ACADEMIC)]
 
 
 # The page links the live Lab 9 app and offers the solution and the test guide for download.
