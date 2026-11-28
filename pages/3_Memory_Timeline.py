@@ -6,10 +6,11 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from data360.paths import logo
 from data360.timeutil import iso, parse
 from data360.ui import is_admin, manager, sidebar, visible_learners
 
-st.set_page_config(page_title="Memory Timeline", page_icon="🕒", layout="wide")
+st.set_page_config(page_title="Memory Timeline", page_icon=logo(), layout="wide")
 # Every page shares one cached memory manager, so all pages see the same store.
 mm = manager()
 # Same sidebar everywhere: dataset buttons, reset and the reply model switch.

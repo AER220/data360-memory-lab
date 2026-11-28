@@ -7,12 +7,13 @@ import streamlit as st
 
 from . import cloud, quiz
 from .auth import current_user, get_client, sign_out
+from .paths import logo
 from .sources import cited_ids
 from .timeutil import parse
 
 PRODUCT_NAME = "Data360 R Tutor"
 TAGLINE = "Your R tutor that remembers you."
-LOGO = "🧠"
+LOGO = logo()
 CHAT_PAGE = "product/chat.py"
 MEMORY_PAGE = "product/memory.py"
 PROGRESS_PAGE = "product/progress.py"
@@ -26,6 +27,9 @@ EXAMPLES = [
 GREETING = "Hi! What would you like to learn in R today?"
 GENERAL_LABEL = "General knowledge, not from course notes"
 WEB_LABEL = "From the web"
+TEAM_BUTTON = "Ask the tutor team"
+TEAM_REVIEWED = "Reviewed by the tutor team"
+TEAM_NOT_REVIEWED = "Answered by the tutor team (not reviewed)"
 NOT_CONFIGURED = "The tutor's AI service isn't set up yet, so answers come from the course notes only."
 
 CSS = """
@@ -156,6 +160,15 @@ def render_quiz(message: dict, chat_id: str | None) -> None:
             st.rerun()
 
 
+def render_team(team: dict | None) -> None:
+    if not team:
+        return
+    st.caption(TEAM_REVIEWED if team.get("reviewed") else TEAM_NOT_REVIEWED)
+    with st.expander(f"Behind the scenes · tutor team · {team.get('total', 0)} s", expanded=False):
+        for step in team.get("steps", []):
+            st.markdown(f"**{step['role']}** ({step['seconds']} s) — {step['summary']}")
+
+
 def render_memory_note() -> None:
     st.page_link(MEMORY_PAGE, label="Memory updated · Manage", icon=":material/bookmark_added:")
 
@@ -186,7 +199,7 @@ def product_sidebar(active: str) -> None:
     ss, user, client = st.session_state, current_user(), get_client()
     ss.setdefault("cloud_chat", {"id": None, "messages": []})
     sb = st.sidebar
-    sb.markdown(f'<p class="d360-brand">{LOGO} {PRODUCT_NAME}</p>', unsafe_allow_html=True)
+    sb.markdown(f'<p class="d360-brand">{PRODUCT_NAME}</p>', unsafe_allow_html=True)
     if sb.button("+ New chat", type="primary", width="stretch", key="new_chat"):
         open_chat(None)
         _go_to_chat(active)

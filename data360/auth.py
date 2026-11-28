@@ -4,6 +4,7 @@ import streamlit as st
 
 from . import cloud
 from .config import setting
+from .paths import logo
 
 SQLITE, SUPABASE = "sqlite", "supabase"
 CONFIRM_EMAIL = "Account created. Check your email to confirm it, then sign in."
@@ -98,7 +99,7 @@ def sign_out() -> None:
 
 
 def account_page() -> None:
-    st.set_page_config(page_title="Data360 R Tutor", page_icon="🧠", layout="centered")
+    st.set_page_config(page_title="Data360 R Tutor", page_icon=logo(), layout="centered")
     st.title("🧠 Data360 R Tutor")
     st.caption("Your R tutor that remembers you.")
     if not is_configured():

@@ -55,3 +55,15 @@ def test_tutor_prompt_answers_from_general_knowledge_but_demo_stays_strict():
     assert "do not cover" not in tutor.user and "general knowledge anyway" in tutor.system
     demo = build_prompt("tell me about AI and R connection", None, [], memory_on=False)
     assert demo.system == SYSTEM and "The reference notes do not cover this question." in demo.user
+
+
+def test_logo_is_small_and_original_is_ignored():
+    from pathlib import Path
+
+    from PIL import Image
+
+    from data360.paths import LOGO_FILE, ROOT, logo
+
+    assert logo() == str(LOGO_FILE) and Image.open(LOGO_FILE).size == (512, 512)
+    assert LOGO_FILE.stat().st_size < 200_000
+    assert "assets/data360_logo_full.png" in Path(ROOT / ".gitignore").read_text().splitlines()

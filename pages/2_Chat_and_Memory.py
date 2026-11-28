@@ -7,11 +7,12 @@ import streamlit as st
 
 from data360.answer import MEMORY_NOTE, reply
 from data360.extract import propose
+from data360.paths import logo
 from data360.timeutil import iso, now
 from data360.turn import prepare_turn
 from data360.ui import DISCLAIMER, NEW_USER, clean_user_id, llm_choice, manager, sidebar, visible_learners
 
-st.set_page_config(page_title="Chat and Memory", page_icon="💬", layout="wide")
+st.set_page_config(page_title="Chat and Memory", page_icon=logo(), layout="wide")
 # Every page shares one cached memory manager, so all pages see the same store.
 mm = manager()
 # Same sidebar everywhere: dataset buttons, reset and the reply model switch.
@@ -109,7 +110,7 @@ with chat_col:
     # reply.
     history = ss["chat"].get(learner, [])
     for msg in history:
-        with st.chat_message(msg["role"]):
+        with st.chat_message(msg["role"], avatar=logo() if msg["role"] == "assistant" else None):
             if msg.get("warning"):
                 st.warning(msg["warning"])
             st.markdown(msg["content"])

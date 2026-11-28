@@ -14,6 +14,11 @@ SYNTH = DATA / "synthetic"
 STORE_DIR = DATA / "store"
 # Lab 9 student files (handout, starter, our Lab 3 code) shown on the Lab page.
 LAB9 = ROOT / "lab9"
+LOGO_FILE = ROOT / "assets" / "data360_logo.png"
+
+
+def logo() -> str:
+    return str(LOGO_FILE) if LOGO_FILE.exists() else "🧠"
 
 
 # Here I decide where the memory database lives. DATA360_DB lets the tests and the lab use a throwaway

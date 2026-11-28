@@ -89,6 +89,9 @@ with st.expander("Developer view"):
                                         "ms": t["ms"]} for t in last["tools"]]), width="stretch", hide_index=True)
         else:
             st.caption("No tools were used.")
+        if last.get("team"):
+            st.markdown("**Tutor team steps in the last answer**")
+            st.dataframe(pd.DataFrame(last["team"]["steps"]), width="stretch", hide_index=True)
         st.markdown("**Exact prompt**")
         st.code(str(last["prompt"]), language="text")
     else:

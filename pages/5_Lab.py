@@ -5,9 +5,10 @@ import difflib
 import streamlit as st
 
 from data360 import lab9
+from data360.paths import logo
 from data360.ui import manager, sidebar
 
-st.set_page_config(page_title="Lab 9: Memory Lab", page_icon="🧪", layout="wide")
+st.set_page_config(page_title="Lab 9: Memory Lab", page_icon=logo(), layout="wide")
 # Every page shares one cached memory manager and the same sidebar.
 mm = manager()
 sidebar(mm)

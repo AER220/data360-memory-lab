@@ -4,9 +4,12 @@ import streamlit as st
 
 from data360.auth import account_page
 from data360.navigation import PRODUCT, SIGN_IN, nav_mode, page_specs
+from data360.paths import LOGO_FILE, logo
 
 # Page settings are set once here, in the entry point, before any page runs.
-st.set_page_config(page_title="Data360-Memory", page_icon="🧠", layout="wide")
+st.set_page_config(page_title="Data360-Memory", page_icon=logo(), layout="wide")
+if LOGO_FILE.exists():
+    st.logo(str(LOGO_FILE), size="large")
 # I list the pages explicitly with st.navigation so their order, titles and icons are fixed, instead
 # of depending on file names.
 mode = nav_mode()

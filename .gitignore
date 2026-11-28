@@ -7,3 +7,4 @@ data/store/
 .env
 .streamlit/secrets.toml
 lab/**/lab_store.*
+assets/data360_logo_full.png

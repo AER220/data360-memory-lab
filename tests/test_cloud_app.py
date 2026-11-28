@@ -344,3 +344,82 @@ def test_no_tools_when_only_one_message_left(db, tools_on, monkeypatch):
     _ask(at, "What is a vector in R?")
     assert db.tables["usage"][0]["messages"] == cloud.DAILY_LIMIT
     assert not any(c.value.startswith("Used:") for c in at.caption) and asked == []
+
+
+@pytest.fixture()
+def team_fakes(tools_on, monkeypatch):
+    from data360 import team
+    from data360.team import Plan, Review
+
+    asked = []
+
+    class Fake:
+        def __init__(self, schema):
+            self.schema = schema
+
+        def invoke(self, messages):
+            asked.append(self.schema.__name__)
+            if self.schema is Plan:
+                return Plan(parts=["Reading a CSV", "Plotting two columns"], tools=[], learner_notes="", watch_out="")
+            return Review(approved=False, issues=["Added the missing library(ggplot2) line."],
+                          revised_answer="Use read.csv(), then library(ggplot2) and ggplot().")
+
+    monkeypatch.setattr(team, "_structured_model", Fake)
+    return asked
+
+
+MULTI = "How do I read a CSV file into R? And how do I then plot two of its columns against each other?"
+
+
+def test_multi_part_question_uses_team(db, tools_on, team_fakes):
+    from agent_fakes import say, scripted
+
+    from data360.product_ui import TEAM_REVIEWED
+
+    tools_on.append(scripted(say("Use read.csv(), then ggplot().")))
+    at = _signed_in()
+    _ask(at, MULTI)
+    assert team_fakes == ["Plan", "Review"]
+    assert "Use read.csv(), then library(ggplot2) and ggplot()." in _markdown(at)
+    assert TEAM_REVIEWED in [c.value for c in at.caption]
+    assert any(e.label.startswith("Behind the scenes · tutor team") for e in at.expander)
+    assert "Fixed 1 thing: Added the missing library(ggplot2) line" in _markdown(at)
+    assert db.tables["usage"][0]["messages"] == 3
+    team_meta = db.tables["messages"][1]["metadata"]["team"]
+    assert [s["role"] for s in team_meta["steps"]] == ["Planner", "Explainer", "Reviewer"] and team_meta["reviewed"]
+
+
+def test_simple_question_stays_fast_and_button_asks_team(db, tools_on, team_fakes):
+    from agent_fakes import say, scripted
+
+    from data360.product_ui import TEAM_BUTTON
+
+    tools_on.extend([scripted(say("A vector holds values of one type.")), scripted(say("A vector is a 1-D container."))])
+    at = _signed_in()
+    _ask(at, "What is a vector in R?")
+    assert team_fakes == [] and db.tables["usage"][0]["messages"] == 1
+    _button(at, TEAM_BUTTON).click().run()
+    assert not at.exception
+    assert team_fakes == ["Plan", "Review"] and db.tables["usage"][0]["messages"] == 4
+    roles = [m["role"] for m in db.tables["messages"]]
+    assert roles == ["user", "assistant", "assistant"] and db.tables["messages"][2]["metadata"]["team"]["reviewed"]
+    assert TEAM_BUTTON not in [b.label for b in at.button]
+
+
+def test_team_needs_four_messages_left(db, tools_on, team_fakes):
+    from agent_fakes import say, scripted
+
+    day = datetime.now(timezone.utc).date().isoformat()
+    db.tables["usage"].append({"user_id": "user-1", "day": day, "messages": cloud.DAILY_LIMIT - 3,
+                               "input_tokens": 0, "output_tokens": 0})
+    tools_on.append(scripted(say("Use read.csv(), then plot().")))
+    at = _signed_in()
+    _ask(at, MULTI)
+    assert team_fakes == [] and not any(e.label.startswith("Behind the scenes") for e in at.expander)
+
+
+def test_product_chat_uses_logo_avatar(db):
+    at = _signed_in()
+    _ask(at, "What is a vector in R?")
+    tutor = [m for m in at.chat_message if m.name == "assistant"]
+    assert tutor and all(m.avatar.startswith("/") and "media" in m.avatar for m in tutor)

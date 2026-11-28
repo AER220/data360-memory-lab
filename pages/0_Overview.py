@@ -3,9 +3,10 @@
 import streamlit as st
 
 from data360 import datasets
+from data360.paths import logo
 from data360.ui import DISCLAIMER, manager, sidebar
 
-st.set_page_config(page_title="Overview", page_icon="🧠", layout="wide")
+st.set_page_config(page_title="Overview", page_icon=logo(), layout="wide")
 # Every page shares one cached memory manager, so all pages see the same store.
 mm = manager()
 # Same sidebar everywhere: dataset buttons, reset and the reply model switch.

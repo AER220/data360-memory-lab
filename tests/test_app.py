@@ -93,3 +93,13 @@ def test_admin_buttons_hidden_without_key(page, monkeypatch, tmp_path):
     assert not ADMIN_BUTTONS & {b.label for b in at.button}
     assert not any(t.label == "Admin password" for t in at.text_input)
 
+
+
+def test_demo_chat_uses_logo_avatar():
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120)
+    at.run()
+    at.switch_page("pages/2_Chat_and_Memory.py").run()
+    at.chat_input[0].set_value("How do I filter rows in R?").run()
+    _clean(at)
+    tutor = [m for m in at.chat_message if m.name == "assistant"]
+    assert tutor and all(m.avatar.startswith("/") and "media" in m.avatar for m in tutor)
