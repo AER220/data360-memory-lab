@@ -39,10 +39,12 @@ academic lab pages (Overview, Data Explorer, Chat and Memory, Memory Timeline, E
 - 5: helpful tutor answers, background memory writer, sensitive-data filter, R-symbol search
 - 6: LangChain agent with notes, R error, quiz and web search tools
 - 7: tutor team (Planner, Explainer, Reviewer) for multi-part questions, "Behind the scenes" view
+- 8: Progress page: quiz results, topics, mistakes, "Practise next" with Quiz me
+- 9: voice questions (gpt-transcribe), image questions (read once to text), browser read-aloud
+- 10: keep-me-signed-in cookie, setup page, About & privacy, staging deploy checklist
 
 ## Next
-- Quiz and progress page (uses `quiz_attempts` and topic memories)
-- Voice input and read-aloud; screenshot / image questions
-- Deploy
+- Deploy staging (`docs/DEPLOY_STAGING.md`) and test with classmates
+- Custom SMTP and email confirmation before a wider launch
 
 See DECISIONS.md for why we chose things.

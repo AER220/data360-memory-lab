@@ -1,12 +1,14 @@
 [server]
 headless = true
 fileWatcherType = "none"
+maxUploadSize = 10
 
 [browser]
 gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
+showErrorDetails = "none"
 
 [theme]
 primaryColor = "#D44500"

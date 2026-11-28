@@ -1,5 +1,6 @@
 import copy
 import itertools
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -20,22 +21,46 @@ class AuthApiError(Exception):
 class FakeAuth:
     def __init__(self, db, password="right-password"):
         self.db, self.password = db, password
+        self.session = None
+        self.refresh_tokens = {}
+        self.issued = 0
+
+    def _new_session(self, uid, email, lifetime=3600):
+        self.issued += 1
+        token = f"rt-{uid}-{self.issued:04d}"
+        self.refresh_tokens[token] = (uid, email)
+        self.session = SimpleNamespace(access_token=f"at-{uid}-{self.issued}", refresh_token=token,
+                                       expires_at=time.time() + lifetime)
+        self.db.sign_in(uid)
+        return SimpleNamespace(user=SimpleNamespace(id=uid, email=email), session=self.session)
 
     def sign_in_with_password(self, creds):
         self.db.log.append(("sign_in", creds["email"]))
         if creds["password"] != self.password:
             raise AuthApiError("Invalid login credentials")
         uid = self.db.users.setdefault(creds["email"], f"user-{len(self.db.users) + 1}")
-        self.db.sign_in(uid)
-        return SimpleNamespace(user=SimpleNamespace(id=uid, email=creds["email"]),
-                               session=SimpleNamespace(access_token=f"token-{uid}"))
+        return self._new_session(uid, creds["email"])
 
     def sign_up(self, creds):
         self.db.log.append(("sign_up", creds["email"]))
         return SimpleNamespace(user=SimpleNamespace(id="pending", email=creds["email"]), session=None)
 
+    def get_session(self):
+        return self.session
+
+    def refresh_session(self, refresh_token=None):
+        token = refresh_token or (self.session.refresh_token if self.session else None)
+        self.db.log.append(("refresh", token))
+        if token not in self.refresh_tokens:
+            raise AuthApiError("Invalid Refresh Token: Already Used")
+        uid, email = self.refresh_tokens.pop(token)
+        return self._new_session(uid, email)
+
     def sign_out(self):
         self.db.log.append(("sign_out", None))
+        if self.db.uid:
+            self.refresh_tokens = {t: v for t, v in self.refresh_tokens.items() if v[0] != self.db.uid}
+        self.session = None
         self.db.uid = None
 
 

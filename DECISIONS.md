@@ -277,3 +277,47 @@ Dates are when the step was built. Fill in "My note:" with your own reasoning or
 - **Why:** No jarring rewrites on screen, but the process stays transparent.
 - **Alternative rejected:** Streaming the draft and showing corrections side by side.
 - **My note:**
+
+## Step 10: staging deploy
+
+### D38 · "Keep me signed in" with a refresh-token cookie, unticked by default
+- **Date:** 2026-11-28
+- **Decision:** An opt-in checkbox stores only the Supabase refresh token in a `Secure; SameSite=Strict` cookie for 7 days. Our code refreshes tokens (no background refresh) and updates the cookie; sign-out and account deletion revoke the session and clear the cookie.
+- **Why:** A refresh no longer signs people out, while shared lab computers stay safe by default.
+- **Alternative rejected:** Streamlit's `st.login` (safer HttpOnly cookie, but needs Google or Microsoft sign-in and extra work to get a Supabase session); keeping no persistent login.
+- **My note:**
+
+### D39 · Developer view only for listed emails
+- **Date:** 2026-11-28
+- **Decision:** Developer view appears only for accounts in `DATA360_DEVELOPER_EMAILS`.
+- **Why:** Normal users get a clean product; the team keeps the inspector for demos.
+- **Alternative rejected:** The admin password.
+- **My note:**
+
+### D40 · Friendly setup page and hidden error details
+- **Date:** 2026-11-28
+- **Decision:** Missing required settings show a page listing their names (never values) with the demo still available; `showErrorDetails = "none"` and `maxUploadSize = 10` in config; no `print` in app code.
+- **Why:** Real users should never see tracebacks or a blank page.
+- **Alternative rejected:** Letting Streamlit show errors.
+- **My note:**
+
+### D41 · Email confirmation off for the class staging
+- **Date:** 2026-11-28
+- **Decision:** "Confirm email" is off in Supabase for staging.
+- **Why:** Without custom SMTP, Supabase only emails members of the project's organisation, so classmates could not confirm accounts.
+- **Alternative rejected (for now):** Custom SMTP (for example Resend or Brevo with a verified domain). **Later upgrade:** set up custom SMTP and turn confirmation back on before a wider launch.
+- **My note:**
+
+### D42 · Reuse the current Supabase project
+- **Date:** 2026-11-28
+- **Decision:** Staging uses the existing Supabase project; the live `main` app stays on SQLite.
+- **Why:** Simplest for a class demo; no data to migrate.
+- **Alternative rejected:** A separate staging project.
+- **My note:**
+
+### D43 · OpenAI budget limit as the spending ceiling
+- **Date:** 2026-11-28
+- **Decision:** Rely on the OpenAI project's monthly budget limit plus the per-account 50/day limit.
+- **Why:** No code or SQL needed; it caps cost even if someone creates many accounts.
+- **Alternative rejected:** An app-wide daily cap in SQL.
+- **My note:**

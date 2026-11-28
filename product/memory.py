@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from data360.auth import current_user
-from data360.product_ui import setup_page
+from data360.product_ui import is_developer, setup_page
 from data360.timeutil import parse
 from data360.ui import manager
 
@@ -64,41 +64,42 @@ for mtype, label in GROUPS:
                     ss.pop("_confirm_mem_delete", None)
                     st.rerun()
 
-with st.expander("Developer view"):
-    last = ss.get("last", {}).get(uid)
-    if last:
-        st.markdown(f"**Answered by:** {last.get('answered_by', '')}")
-        ctx = last.get("ctx")
-        if ctx is None:
-            st.caption("Memory was off or unavailable for the last answer.")
+if is_developer():
+    with st.expander("Developer view"):
+        last = ss.get("last", {}).get(uid)
+        if last:
+            st.markdown(f"**Answered by:** {last.get('answered_by', '')}")
+            ctx = last.get("ctx")
+            if ctx is None:
+                st.caption("Memory was off or unavailable for the last answer.")
+            else:
+                st.markdown("**Profile added to every prompt**")
+                st.dataframe(pd.DataFrame([{"kind": "preference" if m in ctx.preferences else "fact", "id": m.memory_id,
+                                            "text": m.text} for m in ctx.profile]), width="stretch", hide_index=True)
+                st.markdown(f"**Retrieved memories** (max {mm.policy.k}; score = relevance + {mm.policy.w_rec} x recency + "
+                            f"{mm.policy.w_imp} x importance)")
+                st.dataframe(pd.DataFrame([r.row() for r in ctx.memories]), width="stretch", hide_index=True)
+            if last.get("refs"):
+                st.markdown("**Reference notes given to the model**")
+                st.dataframe(pd.DataFrame([{"id": r["chunk_id"], "kind": r.get("kind"), "title": r.get("title", ""),
+                                            "sim": r.get("similarity")} for r in last["refs"]]),
+                             width="stretch", hide_index=True)
+            st.markdown("**Tools used in the last answer**")
+            if last.get("tools"):
+                st.dataframe(pd.DataFrame([{"tool": t["tool"], "input": str(t["input"]), "result": t["result"],
+                                            "ms": t["ms"]} for t in last["tools"]]), width="stretch", hide_index=True)
+            else:
+                st.caption("No tools were used.")
+            if last.get("team"):
+                st.markdown("**Tutor team steps in the last answer**")
+                st.dataframe(pd.DataFrame(last["team"]["steps"]), width="stretch", hide_index=True)
+            st.markdown("**Exact prompt**")
+            st.code(str(last["prompt"]), language="text")
         else:
-            st.markdown("**Profile added to every prompt**")
-            st.dataframe(pd.DataFrame([{"kind": "preference" if m in ctx.preferences else "fact", "id": m.memory_id,
-                                        "text": m.text} for m in ctx.profile]), width="stretch", hide_index=True)
-            st.markdown(f"**Retrieved memories** (max {mm.policy.k}; score = relevance + {mm.policy.w_rec} x recency + "
-                        f"{mm.policy.w_imp} x importance)")
-            st.dataframe(pd.DataFrame([r.row() for r in ctx.memories]), width="stretch", hide_index=True)
-        if last.get("refs"):
-            st.markdown("**Reference notes given to the model**")
-            st.dataframe(pd.DataFrame([{"id": r["chunk_id"], "kind": r.get("kind"), "title": r.get("title", ""),
-                                        "sim": r.get("similarity")} for r in last["refs"]]),
-                         width="stretch", hide_index=True)
-        st.markdown("**Tools used in the last answer**")
-        if last.get("tools"):
-            st.dataframe(pd.DataFrame([{"tool": t["tool"], "input": str(t["input"]), "result": t["result"],
-                                        "ms": t["ms"]} for t in last["tools"]]), width="stretch", hide_index=True)
-        else:
-            st.caption("No tools were used.")
-        if last.get("team"):
-            st.markdown("**Tutor team steps in the last answer**")
-            st.dataframe(pd.DataFrame(last["team"]["steps"]), width="stretch", hide_index=True)
-        st.markdown("**Exact prompt**")
-        st.code(str(last["prompt"]), language="text")
-    else:
-        st.caption("Ask something in Chat to see what was retrieved and the exact prompt.")
-    st.markdown("**All records, including history**")
-    st.dataframe(pd.DataFrame([{"id": m.memory_id, "state": "current" if mm.is_valid(m) else
-                                ("superseded" if m.valid_to else m.status), "type": m.memory_type, "text": m.text}
-                               for m in records]), width="stretch", hide_index=True)
-    st.markdown("**Memory log**")
-    st.dataframe(pd.DataFrame(mm.store.audit(uid)), width="stretch", hide_index=True)
+            st.caption("Ask something in Chat to see what was retrieved and the exact prompt.")
+        st.markdown("**All records, including history**")
+        st.dataframe(pd.DataFrame([{"id": m.memory_id, "state": "current" if mm.is_valid(m) else
+                                    ("superseded" if m.valid_to else m.status), "type": m.memory_type, "text": m.text}
+                                   for m in records]), width="stretch", hide_index=True)
+        st.markdown("**Memory log**")
+        st.dataframe(pd.DataFrame(mm.store.audit(uid)), width="stretch", hide_index=True)

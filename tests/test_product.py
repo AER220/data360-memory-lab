@@ -6,7 +6,7 @@ from data360.product_ui import _chips, group_chats, source_list
 
 def test_signed_in_users_get_only_product_pages():
     product = [title for _, title, _, _ in page_specs(PRODUCT)]
-    assert product == ["Chat", "My memory", "Progress", "Settings"]
+    assert product == ["Chat", "My memory", "Progress", "Settings", "About & privacy"]
     assert [p for p, _, _, default in page_specs(PRODUCT) if default] == ["product/chat.py"]
     academic = [title for _, title, _, _ in page_specs(ACADEMIC)]
     assert {"Overview", "Data Explorer", "Memory Timeline", "Evaluation", "Lab 9: Memory Lab"} <= set(academic)

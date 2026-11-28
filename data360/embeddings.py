@@ -12,6 +12,7 @@ Every embedder returns L2-normalised dense float32 vectors, so cosine similarity
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 from functools import lru_cache
 
@@ -130,5 +131,5 @@ def get_embedder(kind: str | None = None):
             return MiniLMEmbedder()
         # If MiniLM is not installed, I fall back to TF-IDF rather than breaking a live demo.
         except Exception as exc:  # fall back rather than crash the class demo
-            print(f"[data360] MiniLM unavailable ({exc}); falling back to TF-IDF")
+            logging.getLogger(__name__).warning("MiniLM unavailable (%s); falling back to TF-IDF", exc)
     return TfidfEmbedder(background_corpus())

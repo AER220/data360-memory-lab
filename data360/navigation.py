@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from .auth import current_user, needs_sign_in
 
-SIGN_IN, PRODUCT, ACADEMIC = "sign_in", "product", "academic"
+SIGN_IN, PRODUCT, ACADEMIC, SETUP = "sign_in", "product", "academic", "setup"
+ABOUT_PAGE = ("product/about.py", "About & privacy", "🔒", False)
 
 PRODUCT_PAGES = [
     ("product/chat.py", "Chat", "💬", True),
     ("product/memory.py", "My memory", "🧠", False),
     ("product/progress.py", "Progress", "📈", False),
     ("product/settings.py", "Settings", "⚙️", False),
+    ABOUT_PAGE,
 ]
 ACADEMIC_PAGES = [
     ("pages/0_Overview.py", "Overview", "🧠", True),
@@ -21,8 +23,10 @@ ACADEMIC_PAGES = [
 
 
 def nav_mode() -> str:
+    from .health import missing_required
+
     if needs_sign_in():
-        return SIGN_IN
+        return SETUP if missing_required() else SIGN_IN
     return PRODUCT if current_user() else ACADEMIC
 
 

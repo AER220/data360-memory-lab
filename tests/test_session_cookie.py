@@ -1,0 +1,109 @@
+import sys
+import time
+import types
+from pathlib import Path
+
+import pytest
+from fake_supabase import FakeSupabase
+from streamlit.testing.v1 import AppTest
+
+from data360 import session_cookie
+from data360.product_ui import GREETING
+
+ROOT = Path(__file__).resolve().parents[1]
+SIGN_IN_TITLE = "🧠 Data360 R Tutor"
+
+
+@pytest.fixture()
+def env(monkeypatch, tmp_path):
+    db = FakeSupabase(rls=True)
+    writes, cookie = [], {"value": ""}
+    monkeypatch.setitem(sys.modules, "supabase", types.SimpleNamespace(create_client=lambda url, key: db))
+    monkeypatch.setattr(session_cookie, "_emit", writes.append)
+    monkeypatch.setattr(session_cookie, "read_cookie", lambda: cookie["value"])
+    monkeypatch.setenv("DATA360_DB", str(tmp_path / "c.db"))
+    monkeypatch.setenv("DATA360_BACKEND", "supabase")
+    monkeypatch.setenv("SUPABASE_URL", "https://example-project.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-test-key")
+    monkeypatch.chdir(ROOT)
+    return types.SimpleNamespace(db=db, writes=writes, cookie=cookie)
+
+
+def _app():
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120)
+    at.run()
+    return at
+
+
+def _sign_in(at, keep):
+    at.text_input(key="_signin_email").set_value("ann@example.com")
+    at.text_input(key="_signin_password").set_value("right-password")
+    if keep:
+        at.checkbox(key="_keep_signin").check()
+    next(b for b in at.button if b.label == "Sign in").click().run()
+    return at
+
+
+def _set_tokens(writes):
+    return [w.split("d360_session=")[1].split(";")[0] for w in writes if "Max-Age=604800" in w]
+
+
+def _greeting(at):
+    return any(GREETING in m.value for m in at.markdown)
+
+
+def test_keep_me_signed_in_is_unticked_and_writes_nothing(env):
+    at = _app()
+    assert at.checkbox(key="_keep_signin").value is False
+    _sign_in(at, keep=False)
+    assert _greeting(at) and _set_tokens(env.writes) == []
+
+
+def test_kept_session_survives_a_refresh_and_rotates(env):
+    _sign_in(_app(), keep=True)
+    first = _set_tokens(env.writes)
+    assert first == ["rt-user-1-0001"]
+    assert "Secure; SameSite=Strict" in env.writes[0] and "Path=/" in env.writes[0]
+    env.writes.clear()
+    env.cookie["value"] = first[0]
+    fresh = _app()
+    assert _greeting(fresh) and fresh.session_state["sb_user"]["email"] == "ann@example.com"
+    assert ("refresh", "rt-user-1-0001") in env.db.log and _set_tokens(env.writes) == ["rt-user-1-0002"]
+
+
+def test_reused_token_is_rejected_and_cookie_cleared(env):
+    _sign_in(_app(), keep=True)
+    env.cookie["value"] = "rt-user-1-0001"
+    _app()
+    env.writes.clear()
+    stale = _app()
+    assert [t.value for t in stale.title] == [SIGN_IN_TITLE]
+    assert env.writes and "Max-Age=0" in env.writes[-1]
+
+
+def test_sign_out_revokes_and_clears_cookie(env):
+    at = _sign_in(_app(), keep=True)
+    env.writes.clear()
+    next(b for b in at.button if b.label == "Sign out").click().run()
+    assert ("sign_out", None) in env.db.log and "Max-Age=0" in env.writes[-1]
+    assert env.db.auth.refresh_tokens == {}
+
+
+def test_expiring_session_is_refreshed_and_cookie_updated(env):
+    at = _sign_in(_app(), keep=True)
+    env.writes.clear()
+    env.db.auth.session.expires_at = time.time() + 10
+    fresh_run = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120)
+    fresh_run.session_state["sb_user"] = at.session_state["sb_user"]
+    fresh_run.session_state["sb_client"] = env.db
+    fresh_run.session_state["_rt"] = at.session_state["_rt"]
+    fresh_run.session_state["_keep"] = True
+    fresh_run.run()
+    assert ("refresh", "rt-user-1-0001") in env.db.log and _set_tokens(env.writes) == ["rt-user-1-0002"]
+
+
+def test_cookie_script_only_writes_safe_tokens():
+    ok = session_cookie.cookie_script("set", "rt-abc_123.XYZ")
+    assert 'd360_session=rt-abc_123.XYZ; Max-Age=604800; Path=/; Secure; SameSite=Strict' in ok
+    bad = session_cookie.cookie_script("set", 'x"; alert(1); //')
+    assert "Max-Age=0" in bad and "alert" not in bad

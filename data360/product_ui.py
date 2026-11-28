@@ -9,6 +9,7 @@ import streamlit as st
 
 from . import cloud, quiz
 from .auth import current_user, get_client, sign_out
+from .config import setting
 from .paths import logo
 from .sources import cited_ids
 from .timeutil import parse
@@ -20,6 +21,7 @@ CHAT_PAGE = "product/chat.py"
 MEMORY_PAGE = "product/memory.py"
 PROGRESS_PAGE = "product/progress.py"
 SETTINGS_PAGE = "product/settings.py"
+ABOUT_PAGE = "product/about.py"
 EXAMPLES = [
     "Explain dplyr::filter with an example",
     "Why does my ggplot show nothing?",
@@ -53,6 +55,12 @@ CSS = """
 section[data-testid="stSidebar"] .stButton button {justify-content: flex-start; text-align: left;}
 </style>
 """
+
+
+def is_developer() -> bool:
+    user = current_user()
+    allowed = {e.strip().lower() for e in setting("DATA360_DEVELOPER_EMAILS").split(",") if e.strip()}
+    return bool(user and str(user.get("email", "")).lower() in allowed)
 
 
 def inject_css() -> None:
@@ -285,6 +293,7 @@ def product_sidebar(active: str) -> None:
     sb.page_link(MEMORY_PAGE, label="My memory", icon="🧠")
     sb.page_link(PROGRESS_PAGE, label="Progress", icon="📈")
     sb.page_link(SETTINGS_PAGE, label="Settings", icon="⚙️")
+    sb.page_link(ABOUT_PAGE, label="About & privacy", icon="🔒")
     sb.divider()
     sb.text(user["email"])
     if sb.button("Sign out", width="stretch", key="sign_out"):

@@ -2,19 +2,27 @@
 # Entry point of the Streamlit app. Streamlit Community Cloud is set to run this file.
 import streamlit as st
 
-from data360.auth import account_page
-from data360.navigation import PRODUCT, SIGN_IN, nav_mode, page_specs
+from data360.auth import account_page, ensure_fresh, restore_session
+from data360.health import setup_page
+from data360.navigation import ABOUT_PAGE, PRODUCT, SETUP, SIGN_IN, nav_mode, page_specs
 from data360.paths import LOGO_FILE, logo
+from data360.session_cookie import flush
 
 # Page settings are set once here, in the entry point, before any page runs.
 st.set_page_config(page_title="Data360-Memory", page_icon=logo(), layout="wide")
 if LOGO_FILE.exists():
     st.logo(str(LOGO_FILE), size="large")
+restore_session()
+ensure_fresh()
+flush()
 # I list the pages explicitly with st.navigation so their order, titles and icons are fixed, instead
 # of depending on file names.
 mode = nav_mode()
+about = st.Page(ABOUT_PAGE[0], title=ABOUT_PAGE[1], icon=ABOUT_PAGE[2])
 if mode == SIGN_IN:
-    nav = st.navigation([st.Page(account_page, title="Sign in", icon="🔐")])
+    nav = st.navigation([st.Page(account_page, title="Sign in", icon="🔐", default=True), about])
+elif mode == SETUP:
+    nav = st.navigation([st.Page(setup_page, title="Setup", icon="🛠️", default=True), about])
 else:
     nav = st.navigation([st.Page(path, title=title, icon=icon, default=default)
                          for path, title, icon, default in page_specs(mode)],

@@ -191,7 +191,8 @@ def test_daily_limit_blocks_with_friendly_message(db):
     assert db.tables["messages"] == [] and db.tables["usage"][0]["messages"] == cloud.DAILY_LIMIT
 
 
-def test_my_memory_groups_edit_delete_and_developer_view(db):
+def test_my_memory_groups_edit_delete_and_developer_view(db, monkeypatch):
+    monkeypatch.setenv("DATA360_DEVELOPER_EMAILS", "someone@else.edu, Ann@Example.com")
     at = _signed_in()
     _ask(at, "I prefer short answers")
     at.switch_page(MEMORY).run()
@@ -322,7 +323,8 @@ def tools_on(db, monkeypatch):
     return scripts
 
 
-def test_tool_use_caption_usage_and_developer_view(db, tools_on):
+def test_tool_use_caption_usage_and_developer_view(db, tools_on, monkeypatch):
+    monkeypatch.setenv("DATA360_DEVELOPER_EMAILS", "ann@example.com")
     from agent_fakes import call, say, scripted
 
     tools_on.append(scripted(call("search_course_notes", {"query": "assignment <- ="}),

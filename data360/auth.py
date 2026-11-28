@@ -4,13 +4,15 @@ import time
 
 import streamlit as st
 
-from . import cloud
+from . import cloud, session_cookie
 from .config import setting
 from .paths import logo
 
 SQLITE, SUPABASE = "sqlite", "supabase"
 CONFIRM_EMAIL = "Account created. Check your email to confirm it, then sign in."
 DEMO_IDLE_SECONDS = 30 * 60
+REFRESH_MARGIN_SECONDS = 60
+KEEP_HELP = "Stay signed in on this browser for up to 7 days. Leave this unticked on shared or lab computers."
 
 
 def backend() -> str:
@@ -24,7 +26,12 @@ def is_configured() -> bool:
 def _create_client():
     from supabase import create_client
 
-    return create_client(setting("SUPABASE_URL"), setting("SUPABASE_ANON_KEY"))
+    try:
+        from supabase.lib.client_options import SyncClientOptions
+    except ImportError:
+        return create_client(setting("SUPABASE_URL"), setting("SUPABASE_ANON_KEY"))
+    return create_client(setting("SUPABASE_URL"), setting("SUPABASE_ANON_KEY"),
+                         options=SyncClientOptions(auto_refresh_token=False))
 
 
 def get_client():
@@ -62,34 +69,76 @@ def _error(exc: Exception) -> str:
     return "Could not reach the sign-in service. Please try again."
 
 
-def _remember(resp) -> bool:
+def _remember(resp, keep: bool = False) -> bool:
     user, session = getattr(resp, "user", None), getattr(resp, "session", None)
     if user is None or session is None:
         return False
-    st.session_state["sb_user"] = {"id": str(user.id), "email": user.email}
+    ss = st.session_state
+    ss["sb_user"] = {"id": str(user.id), "email": user.email}
+    ss["_rt"] = getattr(session, "refresh_token", "") or ""
+    ss["_keep"] = keep
+    if keep:
+        session_cookie.schedule_write(ss["_rt"])
     return True
 
 
-def sign_in(email: str, password: str) -> str:
+def sign_in(email: str, password: str, keep: bool = False) -> str:
     if not email.strip() or not password:
         return "Enter your email and password."
     try:
         resp = get_client().auth.sign_in_with_password({"email": email.strip(), "password": password})
     except Exception as exc:
         return _error(exc)
-    return "" if _remember(resp) else "Sign-in failed. Please try again."
+    return "" if _remember(resp, keep) else "Sign-in failed. Please try again."
 
 
-def sign_up(email: str, password: str) -> tuple[bool, str]:
+def sign_up(email: str, password: str, keep: bool = False) -> tuple[bool, str]:
     if not email.strip() or not password:
         return False, "Enter your email and a password."
     try:
         resp = get_client().auth.sign_up({"email": email.strip(), "password": password})
     except Exception as exc:
         return False, _error(exc)
-    if _remember(resp):
+    if _remember(resp, keep):
         return True, ""
     return True, CONFIRM_EMAIL
+
+
+def restore_session() -> None:
+    ss = st.session_state
+    if backend() != SUPABASE or current_user() or ss.get("_restore_tried") or in_demo_mode() or not is_configured():
+        return
+    ss["_restore_tried"] = True
+    token = session_cookie.read_cookie()
+    if not token:
+        return
+    try:
+        resp = get_client().auth.refresh_session(token)
+    except Exception:
+        ss.pop("sb_client", None)
+        session_cookie.schedule_clear()
+        return
+    if not _remember(resp, keep=True):
+        session_cookie.schedule_clear()
+
+
+def ensure_fresh() -> None:
+    ss = st.session_state
+    client = ss.get("sb_client")
+    if not current_user() or client is None:
+        return
+    try:
+        session = client.auth.get_session()
+        expires_at = getattr(session, "expires_at", None)
+        if session is not None and expires_at and expires_at - time.time() < REFRESH_MARGIN_SECONDS:
+            session = client.auth.refresh_session().session
+    except Exception:
+        return
+    token = getattr(session, "refresh_token", "") or ""
+    if token and token != ss.get("_rt"):
+        ss["_rt"] = token
+        if ss.get("_keep"):
+            session_cookie.schedule_write(token)
 
 
 def reset_user_state() -> None:
@@ -106,8 +155,9 @@ def sign_out() -> None:
     except Exception:
         pass
     reset_user_state()
-    for key in ("sb_client", "sb_user"):
+    for key in ("sb_client", "sb_user", "_rt", "_keep"):
         st.session_state.pop(key, None)
+    session_cookie.schedule_clear()
 
 
 def account_page() -> None:
@@ -121,8 +171,9 @@ def account_page() -> None:
         with t_in:
             email = st.text_input("Email", key="_signin_email")
             password = st.text_input("Password", type="password", key="_signin_password")
+            keep = st.checkbox("Keep me signed in", value=False, key="_keep_signin", help=KEEP_HELP)
             if st.button("Sign in", type="primary"):
-                err = sign_in(email, password)
+                err = sign_in(email, password, keep)
                 if err:
                     st.error(err)
                 else:
@@ -130,14 +181,16 @@ def account_page() -> None:
         with t_up:
             email = st.text_input("Email", key="_signup_email")
             password = st.text_input("Password", type="password", key="_signup_password")
+            keep_new = st.checkbox("Keep me signed in", value=False, key="_keep_signup", help=KEEP_HELP)
             if st.button("Create account"):
-                ok, msg = sign_up(email, password)
+                ok, msg = sign_up(email, password, keep_new)
                 if not ok:
                     st.error(msg)
                 elif msg:
                     st.success(msg)
                 else:
                     st.rerun()
+    st.page_link("product/about.py", label="About & privacy", icon="🔒")
     st.divider()
     st.caption("Just looking?")
     if st.button("Try the demo"):
