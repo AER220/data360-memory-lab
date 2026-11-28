@@ -11,6 +11,7 @@ import streamlit as st
 from . import datasets
 from .answer import (DEFAULT_MODELS, KEY_NAMES, LABELS, MEMORY_NOTE, OFFLINE, STRONGER_MODELS, available_providers,
                      default_model, default_provider, describe)
+from .auth import account_sidebar
 from .config import load_dotenv, setting
 from .memory import MemoryManager
 from .paths import db_path
@@ -88,6 +89,7 @@ def load_dataset_into_store(mm: MemoryManager, name: str, replace: bool = True) 
 # The sidebar is the same on every page: store size, dataset buttons, reset, embedder and the model
 # switch.
 def sidebar(mm: MemoryManager) -> None:
+    account_sidebar()
     st.sidebar.markdown("### Data360-Memory")
     st.sidebar.caption("Building Human-Centered AI Applications, Syracuse University. Long-term memory lab.")
     n = mm.store.count()

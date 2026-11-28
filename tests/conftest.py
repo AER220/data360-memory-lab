@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 # Never call a real API from the tests: drop keys and ignore any local .env or secrets.toml.
 for _k in ("DATA360_LLM_PROVIDER", "DATA360_LLM_MODEL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY",
-           "DATA360_OPENAI_MODEL", "DATA360_ANTHROPIC_MODEL", "DATA360_OLLAMA_MODEL"):
+           "DATA360_OPENAI_MODEL", "DATA360_ANTHROPIC_MODEL", "DATA360_OLLAMA_MODEL",
+           "DATA360_BACKEND", "SUPABASE_URL", "SUPABASE_ANON_KEY"):
     os.environ.pop(_k, None)
 os.environ["DATA360_SKIP_LOCAL_CONFIG"] = "1"
 # TF-IDF keeps the tests fast and offline.

@@ -9,6 +9,7 @@ pytest>=8.0
 # LLM providers (only used when a key is set; the app runs offline without them)
 openai>=1.40
 anthropic>=0.40
+supabase>=2.34.1,<3
 # Only needed to refresh the cached real data (scripts/fetch_real_data.py)
 beautifulsoup4>=4.12
 # Optional: proposal's embedding model. pip install sentence-transformers, then DATA360_EMBEDDER=minilm
