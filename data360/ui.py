@@ -11,11 +11,13 @@ import streamlit as st
 from . import datasets
 from .answer import (DEFAULT_MODELS, KEY_NAMES, LABELS, MEMORY_NOTE, OFFLINE, STRONGER_MODELS, available_providers,
                      default_model, default_provider, describe)
-from .auth import account_sidebar
+from .auth import account_sidebar, current_user, get_client
 from .config import load_dotenv, setting
-from .memory import MemoryManager
+from .embeddings import OpenAIEmbedder
+from .memory import MemoryManager, Policy
 from .paths import db_path
 from .store import MemoryStore
+from .supabase_store import MIN_SIMILARITY, SupabaseStore
 
 # Read .env once when any page imports this module.
 load_dotenv()
@@ -40,6 +42,9 @@ def clean_user_id(raw: str) -> str:
 # The learners shown in the dropdowns: the demo learners in the store plus the users created in this
 # browser session. Other classmates' users stay out of the list.
 def visible_learners(mm: MemoryManager, my_users: list[str] | None = None) -> list[str]:
+    user = current_user()
+    if user:
+        return [user["id"]]
     demo = [lid for lid in mm.store.learners() if DEMO_ID.match(lid)]
     mine = [u for u in (my_users or []) if u and u not in demo]
     return demo + mine
@@ -73,7 +78,14 @@ def get_manager(path: str) -> MemoryManager:
 
 # Pages call this to get the shared manager for the configured database.
 def manager() -> MemoryManager:
-    return get_manager(str(db_path()))
+    user = current_user()
+    if user is None:
+        return get_manager(str(db_path()))
+    ss = st.session_state
+    if ss.get("sb_manager") is None:
+        ss["sb_manager"] = MemoryManager(SupabaseStore(get_client(), user["id"]), OpenAIEmbedder(),
+                                         Policy(min_rel=MIN_SIMILARITY))
+    return ss["sb_manager"]
 
 
 # Loads a synthetic dataset; I delete those learners first so loading twice does not duplicate
@@ -94,7 +106,7 @@ def sidebar(mm: MemoryManager) -> None:
     st.sidebar.caption("Building Human-Centered AI Applications, Syracuse University. Long-term memory lab.")
     n = mm.store.count()
     st.sidebar.metric("Memories in store", n, help=f"SQLite file: {mm.store.path}")
-    admin = admin_login()
+    admin = current_user() is None and admin_login()
     if admin and st.sidebar.button("Load course set (3 learners)", width="stretch", help="3 hand-written learners, 28 events (from the proposal)"):
         r = load_dataset_into_store(mm, "canonical")
         # I keep the message in session state because st.rerun() would otherwise wipe it.

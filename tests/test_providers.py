@@ -297,6 +297,7 @@ def test_sidebar_switch_and_answered_by(monkeypatch, tmp_path, unlock_admin):
     assert "OpenAI says hi" in text and "Answered by: OpenAI gpt-6-luna" in text
     # switch to Anthropic: same memory, same prompt
     next(s for s in at.sidebar.selectbox if s.label == "Provider").set_value("anthropic").run()
+    next(b for b in at.button if b.label == "Start a new session").click().run()
     at.chat_input[0].set_value("Which R environment do I use now?").run()
     assert not at.exception
     text = _all_text(at)

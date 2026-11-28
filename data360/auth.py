@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from . import cloud
 from .config import setting
 
 SQLITE, SUPABASE = "sqlite", "supabase"
@@ -78,6 +79,12 @@ def sign_up(email: str, password: str) -> tuple[bool, str]:
     return True, CONFIRM_EMAIL
 
 
+def reset_user_state() -> None:
+    for key in ("sb_manager", "cloud_chat", "pending", "last", "session_ids", "memory_on", "_profile_loaded",
+                "_confirm_privacy", "_confirm_chat_delete"):
+        st.session_state.pop(key, None)
+
+
 def sign_out() -> None:
     client = st.session_state.get("sb_client")
     try:
@@ -85,8 +92,46 @@ def sign_out() -> None:
             client.auth.sign_out()
     except Exception:
         pass
+    reset_user_state()
     for key in ("sb_client", "sb_user"):
         st.session_state.pop(key, None)
+
+
+def _privacy_sidebar() -> None:
+    ss = st.session_state
+    with st.sidebar.expander("Privacy"):
+        if ss.get("_privacy_msg"):
+            st.success(ss.pop("_privacy_msg"))
+        if st.button("Delete all my data", width="stretch"):
+            ss["_confirm_privacy"] = "data"
+        if st.button("Delete my account", width="stretch"):
+            ss["_confirm_privacy"] = "account"
+        confirm = ss.get("_confirm_privacy")
+        if confirm == "data":
+            st.warning("This deletes all your chats, messages, memories, memory log and quiz attempts. "
+                       "Your account stays. This cannot be undone.")
+            if st.button("Yes, delete all my data", type="primary", width="stretch"):
+                try:
+                    cloud.delete_my_data(get_client())
+                except Exception:
+                    st.error("Could not delete your data. Please try again.")
+                else:
+                    reset_user_state()
+                    ss["_privacy_msg"] = "All your data was deleted."
+                    st.rerun()
+        elif confirm == "account":
+            st.warning("This deletes your account and everything in it. This cannot be undone.")
+            if st.button("Yes, delete my account", type="primary", width="stretch"):
+                try:
+                    cloud.delete_my_account(get_client())
+                except Exception:
+                    st.error("Could not delete your account. Please try again.")
+                else:
+                    sign_out()
+                    st.rerun()
+        if confirm and st.button("Cancel", width="stretch"):
+            ss.pop("_confirm_privacy", None)
+            st.rerun()
 
 
 def account_page() -> None:
@@ -130,6 +175,7 @@ def account_sidebar() -> None:
         if st.sidebar.button("Sign out", width="stretch"):
             sign_out()
             st.rerun()
+        _privacy_sidebar()
     elif in_demo_mode():
         st.sidebar.info("Demo mode: fictional learners on SQLite.")
         if st.sidebar.button("Leave demo mode", width="stretch"):

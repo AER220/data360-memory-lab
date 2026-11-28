@@ -222,6 +222,7 @@ def test_learner_toggle_and_provider_survive_switches(monkeypatch, tmp_path, unl
     at.switch_page("pages/0_Overview.py").run()
     at.switch_page("pages/2_Chat_and_Memory.py").run()
     assert memory().value is False
+    next(b for b in at.button if b.label == "Start a new session").click().run()
     at.chat_input[0].set_value("How do I filter rows in R?").run()
     assert "MEMORY: off" in sent[-1][2] and "I prefer short answers" not in sent[-1][2]
     assert any("| memory off" in c.value for c in at.caption)

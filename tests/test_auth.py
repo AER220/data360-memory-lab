@@ -4,44 +4,20 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fake_supabase import FakeSupabase
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
 GOOD_PASSWORD = "right-password"
 
 
-class AuthApiError(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class FakeAuth:
-    def __init__(self, log):
-        self.log = log
-
-    def sign_in_with_password(self, creds):
-        self.log.append(("sign_in", creds["email"]))
-        if creds["password"] != GOOD_PASSWORD:
-            raise AuthApiError("Invalid login credentials")
-        return SimpleNamespace(user=SimpleNamespace(id="user-1", email=creds["email"]),
-                               session=SimpleNamespace(access_token="token-1"))
-
-    def sign_up(self, creds):
-        self.log.append(("sign_up", creds["email"]))
-        return SimpleNamespace(user=SimpleNamespace(id="user-2", email=creds["email"]), session=None)
-
-    def sign_out(self):
-        self.log.append(("sign_out", None))
-
-
 @pytest.fixture()
 def fake_supabase(monkeypatch, tmp_path):
-    log, created = [], []
+    db, created = FakeSupabase(rls=True), []
 
     def create_client(url, key):
         created.append((url, key))
-        return SimpleNamespace(auth=FakeAuth(log))
+        return db
 
     monkeypatch.setitem(sys.modules, "supabase", types.SimpleNamespace(create_client=create_client))
     monkeypatch.setenv("DATA360_DB", str(tmp_path / "auth.db"))
@@ -49,7 +25,7 @@ def fake_supabase(monkeypatch, tmp_path):
     monkeypatch.setenv("SUPABASE_URL", "https://example-project.supabase.co")
     monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-test-key")
     monkeypatch.chdir(ROOT)
-    return SimpleNamespace(log=log, created=created)
+    return SimpleNamespace(log=db.log, created=created, db=db)
 
 
 def _app():

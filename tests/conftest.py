@@ -28,12 +28,20 @@ def unlock_admin():
     return _unlock
 
 
-@pytest.fixture()
+@pytest.fixture(params=["sqlite", "supabase"])
 # A fresh memory manager on a temporary database for each test that asks for it.
-def mm(tmp_path):
+def mm(request, tmp_path):
+    from data360.embeddings import get_embedder
     from data360.memory import MemoryManager
     from data360.store import MemoryStore
+    from data360.supabase_store import SupabaseStore
+    from fake_supabase import FakeSupabase
 
-    m = MemoryManager(MemoryStore(tmp_path / "t.db"))
+    if request.param == "sqlite":
+        m = MemoryManager(MemoryStore(tmp_path / "t.db"))
+    else:
+        fake = FakeSupabase()
+        fake.uid = "syn_L01"
+        m = MemoryManager(SupabaseStore(fake, "syn_L01", signature=get_embedder().signature))
     yield m
     m.store.close()

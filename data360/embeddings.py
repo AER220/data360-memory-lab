@@ -78,6 +78,30 @@ class MiniLMEmbedder:
         return _normalise(self.model.encode(list(texts), normalize_embeddings=True))
 
 
+OPENAI_EMBED_MODEL = "text-embedding-3-small"
+OPENAI_EMBED_DIM = 1536
+
+
+class OpenAIEmbedder:
+    name = "openai"
+    signature = f"openai-{OPENAI_EMBED_MODEL}-{OPENAI_EMBED_DIM}"
+
+    def __init__(self, api_key: str = ""):
+        self.api_key = api_key
+        self._client = None
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        if self._client is None:
+            from openai import OpenAI
+
+            from .config import setting
+
+            self._client = OpenAI(api_key=self.api_key or setting("OPENAI_API_KEY"), timeout=30, max_retries=1)
+        resp = self._client.embeddings.create(model=OPENAI_EMBED_MODEL,
+                                              input=[t if t and t.strip() else " " for t in texts])
+        return _normalise(np.array([d.embedding for d in resp.data], dtype=np.float32))
+
+
 # The corpus TF-IDF learns its vocabulary from: real docs, Stack Overflow questions, the v3 lab notes
 # and synthetic event texts. I deliberately leave the R reference notes out: they have their own
 # word-level index in knowledge.py, and keeping this corpus fixed means adding notes never changes how

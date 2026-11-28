@@ -270,23 +270,23 @@ class MemoryManager:
         p = self.policy
         k = k or p.k
         as_of_dt = parse(as_of) if as_of else now()
-        # Filtering before the similarity search is what makes cross-learner leaks impossible, not
-        # just unlikely.
-        if p.filter_before_search:
-            cands = [m for m in self.store.list(learner_id) if self.is_valid(m, as_of_dt)]
-        else:  # naive: search everybody, everything, then rank by similarity alone
-            cands = [m for m in self.store.list() if parse(m.created_at) <= as_of_dt]
-        if not cands:
-            return []
-        vecs = self.store.vectors([m.memory_id for m in cands])
-        q = self.embedder.encode([query])[0]
-        out = []
-        for m in cands:
-            v = vecs.get(m.memory_id)
-            if v is None:
-                continue
+        if p.filter_before_search and as_of is None and learner_id == getattr(self.store, "user_id", None):
+            pairs = self.store.search(learner_id, self.embedder.encode([query])[0], max(20, k), p.min_rel)
+        else:
+            # Filtering before the similarity search is what makes cross-learner leaks impossible, not
+            # just unlikely.
+            if p.filter_before_search:
+                cands = [m for m in self.store.list(learner_id) if self.is_valid(m, as_of_dt)]
+            else:  # naive: search everybody, everything, then rank by similarity alone
+                cands = [m for m in self.store.list() if parse(m.created_at) <= as_of_dt]
+            if not cands:
+                return []
+            vecs = self.store.vectors([m.memory_id for m in cands])
+            q = self.embedder.encode([query])[0]
             # Vectors are unit length, so the dot product is cosine similarity.
-            rel = float(np.dot(q, v))
+            pairs = [(m, float(np.dot(q, vecs[m.memory_id]))) for m in cands if m.memory_id in vecs]
+        out = []
+        for m, rel in pairs:
             # Below the relevance gate a memory is left out even if it is recent or important, so
             # unrelated facts do not crowd the prompt.
             if rel < p.min_rel:

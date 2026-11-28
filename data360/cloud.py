@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+DAILY_LIMIT = 50
+TITLE_LEN = 40
+MAX_TITLE_LEN = 80
+LIMIT_MESSAGE = (f"You have reached today's limit of {DAILY_LIMIT} messages. It resets at midnight UTC. "
+                 "Your chats and memories are saved, so you can pick up where you left off tomorrow.")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def list_chats(client) -> list[dict]:
+    return client.table("conversations").select("id,title,updated_at").order("updated_at", desc=True).execute().data
+
+
+def create_chat(client, user_id: str, first_message: str) -> str:
+    title = " ".join(first_message.split())[:TITLE_LEN] or "New chat"
+    rows = client.table("conversations").insert({"user_id": user_id, "title": title}).execute().data
+    return rows[0]["id"]
+
+
+def rename_chat(client, chat_id: str, title: str) -> None:
+    title = " ".join(title.split())[:MAX_TITLE_LEN]
+    if title:
+        client.table("conversations").update({"title": title, "updated_at": _now()}).eq("id", chat_id).execute()
+
+
+def touch_chat(client, chat_id: str) -> None:
+    client.table("conversations").update({"updated_at": _now()}).eq("id", chat_id).execute()
+
+
+def delete_chat(client, chat_id: str) -> None:
+    client.table("conversations").delete().eq("id", chat_id).execute()
+
+
+def load_messages(client, chat_id: str) -> list[dict]:
+    rows = client.table("messages").select("role,content,metadata,created_at").eq("conversation_id", chat_id) \
+        .order("created_at").execute().data
+    return [{**(r.get("metadata") or {}), "role": r["role"], "content": r["content"]} for r in rows]
+
+
+def add_message(client, user_id: str, chat_id: str, role: str, content: str, metadata: dict | None = None) -> None:
+    client.table("messages").insert({"conversation_id": chat_id, "user_id": user_id, "role": role,
+                                     "content": content, "metadata": metadata or {}}).execute()
+
+
+def memory_enabled(client, user_id: str) -> bool:
+    rows = client.table("profiles").select("memory_enabled").eq("user_id", user_id).execute().data
+    return bool(rows[0]["memory_enabled"]) if rows else True
+
+
+def set_memory_enabled(client, user_id: str, on: bool) -> None:
+    client.table("profiles").update({"memory_enabled": bool(on), "updated_at": _now()}).eq("user_id", user_id).execute()
+
+
+def messages_today(client, user_id: str) -> int:
+    day = datetime.now(timezone.utc).date().isoformat()
+    rows = client.table("usage").select("messages").eq("user_id", user_id).eq("day", day).execute().data
+    return int(rows[0]["messages"]) if rows else 0
+
+
+def record_usage(client) -> None:
+    client.rpc("increment_usage", {"p_messages": 1, "p_input_tokens": 0, "p_output_tokens": 0}).execute()
+
+
+def delete_my_data(client) -> None:
+    client.rpc("delete_my_data", {}).execute()
+
+
+def delete_my_account(client) -> None:
+    client.rpc("delete_my_account", {}).execute()
