@@ -42,9 +42,12 @@ academic lab pages (Overview, Data Explorer, Chat and Memory, Memory Timeline, E
 - 8: Progress page: quiz results, topics, mistakes, "Practise next" with Quiz me
 - 9: voice questions (gpt-transcribe), image questions (read once to text), browser read-aloud
 - 10: keep-me-signed-in cookie, setup page, About & privacy, staging deploy checklist
+- 11: guest preview (sample learner Sam), lab hidden on the public app, ChatGPT-style UI
+- 12: server-set HttpOnly sign-in cookie (`server.py` + `st.App` routes), chat-first sidebar, logo welcome page
 
-## Next
-- Deploy staging (`docs/DEPLOY_STAGING.md`) and test with classmates
-- Custom SMTP and email confirmation before a wider launch
+## Where we are
+- Step 12 is built, 290 tests pass, committed and pushed on `v5`. Staging: https://data360-r-tutor.streamlit.app
+- Not yet checked on Streamlit Cloud: main file `server.py`, the ping links, keep-signed-in. See `docs/NEXT_STEPS.md`.
+- Custom SMTP and email confirmation come before any wider launch.
 
 See DECISIONS.md for why we chose things.
