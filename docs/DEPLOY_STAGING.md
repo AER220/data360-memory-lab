@@ -11,16 +11,17 @@ The live app on `main` is not touched. Staging is a second Streamlit Cloud app b
 1. **SQL Editor → New query:** paste `supabase/schema.sql` and **Run**. It is safe to run again.
 2. **Authentication → Sign In / Providers → Email:** turn **Confirm email** **off** (class demo; see DECISIONS.md D41).
 3. **Authentication → URL Configuration:**
-   - **Site URL:** `https://data360-r-tutor-staging.streamlit.app`
-   - **Redirect URLs → Add URL:** `https://data360-r-tutor-staging.streamlit.app/**`
+   - **Site URL:** `https://data360-r-tutor.streamlit.app`
+   - **Redirect URLs → Add URL:** `https://data360-r-tutor.streamlit.app/**`
 4. **Project Settings → API:** copy the **Project URL** and the **anon / public** key for the secrets below.
    Never copy the `service_role` / secret key.
 
 ## 2. Streamlit Cloud
 1. Go to **share.streamlit.io** and sign in with GitHub.
 2. **Create app → Deploy a public app from GitHub**.
-3. **Repository:** `AER220/data360-memory-lab` · **Branch:** `v5` · **Main file path:** `app.py`.
-4. **App URL:** `data360-r-tutor-staging` (if taken, pick another and use it in the Supabase URLs above).
+3. **Repository:** `AER220/data360-memory-lab` · **Branch:** `v5` · **Main file path:** `server.py`
+   (it starts `app.py` and adds the small sign-in cookie routes).
+4. **App URL:** `data360-r-tutor` (if taken, pick another and use it in the Supabase URLs above).
 5. **Advanced settings:**
    - **Python version:** 3.11
    - **Secrets:** add these names with your values (TOML, `NAME = "value"`):
@@ -39,6 +40,14 @@ The live app on `main` is not touched. Staging is a second Streamlit Cloud app b
 | `DATA360_TRANSCRIBE_MODEL` | Optional | default `gpt-transcribe` |
 
 6. **Save → Deploy**. The first build takes a few minutes.
+
+## 2b. Switching an existing staging app to `server.py`
+- Open the app on share.streamlit.io → **⋮ → Settings**. If the main file path can be edited, set it to `server.py`.
+- If it can't, **⋮ → Delete**, then **Create app** again with the same repository, branch `v5`, main file
+  `server.py`, the **same App URL** (`data360-r-tutor`) and the same secrets.
+- Check the routes: open `https://data360-r-tutor.streamlit.app/~/+/d360/ping` and
+  `https://data360-r-tutor.streamlit.app/d360/ping`. Either one showing `{"ok":true,"service":"data360"}` means
+  Streamlit Cloud forwards the routes. If neither does, stop and decide between `st.login` and other hosting.
 
 ## 3. Check the staging link (private browser window)
 1. The sign-in page shows. **About & privacy** opens without an account.

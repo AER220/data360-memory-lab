@@ -20,9 +20,9 @@ sync()
 mode = nav_mode()
 about = st.Page(ABOUT_PAGE[0], title=ABOUT_PAGE[1], icon=ABOUT_PAGE[2])
 if mode == SIGN_IN:
-    nav = st.navigation([st.Page(account_page, title="Sign in", icon="🔐", default=True), about])
+    nav = st.navigation([st.Page(account_page, title="Sign in", icon=":material/login:", default=True), about])
 elif mode == SETUP:
-    nav = st.navigation([st.Page(setup_page, title="Setup", icon="🛠️", default=True), about])
+    nav = st.navigation([st.Page(setup_page, title="Setup", icon=":material/build:", default=True), about])
 else:
     nav = st.navigation([st.Page(path, title=title, icon=icon, default=default)
                          for path, title, icon, default in page_specs(mode)],

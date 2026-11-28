@@ -171,41 +171,50 @@ def sign_out() -> None:
 
 
 def account_page() -> None:
+    from .paths import LOGO_FILE
+    from .theme import inject_css
+
     st.set_page_config(page_title="Data360 R Tutor", page_icon=logo(), layout="centered")
-    st.title("🧠 Data360 R Tutor")
-    st.caption("Your R tutor that remembers you.")
+    inject_css()
+    with st.container(key="signin_head"):
+        if LOGO_FILE.exists():
+            left, mid, right = st.columns([3, 2, 3])
+            mid.image(str(LOGO_FILE), width="stretch")
+        st.title("Data360 R Tutor")
+        st.markdown('<p class="d360-tagline">Your R tutor that remembers you.</p>', unsafe_allow_html=True)
     if not is_configured():
         st.error("Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY to the app's secrets.")
     else:
-        t_in, t_up = st.tabs(["Sign in", "Create account"])
-        with t_in:
-            email = st.text_input("Email", key="_signin_email")
-            password = st.text_input("Password", type="password", key="_signin_password")
-            keep = st.checkbox("Keep me signed in", value=False, key="_keep_signin", help=KEEP_HELP)
-            if st.button("Sign in", type="primary"):
-                err = sign_in(email, password, keep)
-                if err:
-                    st.error(err)
-                else:
-                    st.rerun()
-        with t_up:
-            email = st.text_input("Email", key="_signup_email")
-            password = st.text_input("Password", type="password", key="_signup_password")
-            keep_new = st.checkbox("Keep me signed in", value=False, key="_keep_signup", help=KEEP_HELP)
-            if st.button("Create account"):
-                ok, msg = sign_up(email, password, keep_new)
-                if not ok:
-                    st.error(msg)
-                elif msg:
-                    st.success(msg)
-                else:
-                    st.rerun()
-    st.page_link("product/about.py", label="About & privacy", icon="🔒")
-    st.divider()
-    st.caption("Just looking? Try the tutor with a sample learner. Nothing you type is saved.")
-    if st.button("Try it as a guest"):
-        start_guest()
-        st.rerun()
+        with st.container(border=True, key="signin_card"):
+            t_in, t_up = st.tabs(["Sign in", "Create account"])
+            with t_in:
+                email = st.text_input("Email", key="_signin_email")
+                password = st.text_input("Password", type="password", key="_signin_password")
+                keep = st.checkbox("Keep me signed in", value=False, key="_keep_signin", help=KEEP_HELP)
+                if st.button("Sign in", type="primary", width="stretch"):
+                    err = sign_in(email, password, keep)
+                    if err:
+                        st.error(err)
+                    else:
+                        st.rerun()
+            with t_up:
+                email = st.text_input("Email", key="_signup_email")
+                password = st.text_input("Password", type="password", key="_signup_password")
+                keep_new = st.checkbox("Keep me signed in", value=False, key="_keep_signup", help=KEEP_HELP)
+                if st.button("Create account", type="primary", width="stretch"):
+                    ok, msg = sign_up(email, password, keep_new)
+                    if not ok:
+                        st.error(msg)
+                    elif msg:
+                        st.success(msg)
+                    else:
+                        st.rerun()
+    with st.container(key="guest_area"):
+        st.caption("Just looking? Try the tutor with a sample learner. Nothing you type is saved.")
+        if st.button("Try it as a guest", type="secondary"):
+            start_guest()
+            st.rerun()
+        st.page_link("product/about.py", label="About & privacy", icon=":material/lock:")
 
 
 def account_sidebar() -> None:

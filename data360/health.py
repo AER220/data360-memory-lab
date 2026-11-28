@@ -23,7 +23,7 @@ def missing_recommended() -> list[str]:
 
 def setup_page() -> None:
     st.set_page_config(page_title="Data360 R Tutor", page_icon=logo(), layout="centered")
-    st.title("🧠 Data360 R Tutor")
+    st.title("Data360 R Tutor")
     st.error("The tutor isn't set up yet: some settings are not configured, so accounts are switched off.")
     st.markdown("Missing settings (add them in the app's secrets): " +
                 ", ".join(f"`{name}`" for name in missing_required()))
@@ -31,4 +31,4 @@ def setup_page() -> None:
     if st.button("Try it as a guest"):
         start_guest()
         st.rerun()
-    st.page_link("product/about.py", label="About & privacy", icon="🔒")
+    st.page_link("product/about.py", label="About & privacy", icon=":material/lock:")

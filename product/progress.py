@@ -38,7 +38,7 @@ if not attempts and not current:
         st.markdown("#### Your progress shows up here as you chat and take quizzes")
         st.write("Ask the tutor anything about R, or try a short quiz to see where you stand.")
         c1, c2 = st.columns(2)
-        c1.page_link(CHAT_PAGE, label="Start chatting", icon="💬")
+        c1.page_link(CHAT_PAGE, label="Start chatting", icon=":material/chat:")
         if c2.button("Take a quick quiz", key="empty_quiz", type="primary"):
             request_quiz("R basics")
     st.progress(min(used / cloud.DAILY_LIMIT, 1.0), text=f"{used} of {cloud.DAILY_LIMIT} messages today")
@@ -124,7 +124,7 @@ with t2:
 
 head, link = st.columns([3, 1], vertical_alignment="bottom")
 head.subheader("What your tutor knows about you")
-link.page_link(MEMORY_PAGE, label="Manage in My memory", icon="🧠")
+link.page_link(MEMORY_PAGE, label="Manage in My memory", icon=":material/bookmark:")
 rows = [("Level", profile["level"]), ("Goal", profile["goal"]),
         ("Preferences", " · ".join(profile["preferences"])), ("Setup", profile["setup"])]
 with st.container(border=True):

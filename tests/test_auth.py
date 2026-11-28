@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
 GOOD_PASSWORD = "right-password"
-SIGN_IN_TITLE = "🧠 Data360 R Tutor"
+SIGN_IN_TITLE = "Data360 R Tutor"
 
 
 @pytest.fixture()
@@ -66,9 +66,9 @@ def test_supabase_backend_locks_the_app(fake_supabase):
 def test_sign_in_shows_email_and_keeps_one_client(fake_supabase):
     at = _sign_in(_app())
     assert not at.exception
-    assert any("What would you like to learn in R today?" in m.value for m in at.markdown)
+    assert any("What shall we learn in R today?" in m.value for m in at.markdown)
     assert not any(t.value == "Data360-Memory" for t in at.title)
-    assert any("ann@example.com" in t.value for t in at.sidebar.text)
+    assert any("ann@example.com" in c.value for c in at.sidebar.caption)
     assert "Sign out" in _labels(at)
     at.run()
     at.run()

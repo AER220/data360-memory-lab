@@ -41,7 +41,7 @@ def test_name_in_settings_greets_the_user(user):
     at.text_input(key="_settings_name").set_value("Edouard").run()
     assert user.db.tables["profiles"][0]["display_name"] == "Edouard"
     at.switch_page("product/chat.py").run()
-    assert "Hi Edouard! What would you like to learn in R today?" in _markdown(at)
+    assert "Hi Edouard! What shall we learn in R today?" in _markdown(at)
 
 
 def test_starters_and_prefill(user):
@@ -101,3 +101,45 @@ def test_sidebar_groups_today_yesterday_earlier():
              {"id": "e", "updated_at": "2026-11-20T08:00:00+00:00"}]
     assert [(g, [c["id"] for c in items]) for g, items in product_ui.group_chats(chats, now)] == [
         ("Today", ["t"]), ("Yesterday", ["y"]), ("Earlier", ["e"])]
+
+
+def test_sidebar_is_chat_first_with_an_account_menu(user):
+    at = user.at
+    labels = [b.label for b in at.sidebar.button]
+    assert labels[0] == "+ New chat" and "Sign out" in labels
+    links = [str(e.proto) for e in at.get("page_link")]
+    assert any("My memory" in l for l in links) and any("About & privacy" in l for l in links)
+    assert not any('label: "Chat"' in l for l in links)
+
+
+def test_starter_cards_have_icon_and_hint(user):
+    at = user.at
+    captions = [c.value for c in at.caption]
+    for starter in product_ui.STARTERS:
+        assert starter["hint"] in captions
+    buttons = {b.label: b for b in at.button}
+    assert buttons["Quiz me on dplyr"].proto.icon == ":material/quiz:"
+
+
+def test_used_chip_for_everyone_but_tool_details_for_developers_only(user, monkeypatch):
+    from agent_fakes import call, say, scripted
+
+    from data360 import agent, memory_writer
+
+    monkeypatch.delenv("DATA360_DEVELOPER_EMAILS", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-ui-123456")
+    monkeypatch.setattr(memory_writer, "_call_memory_model", lambda system, user: '{"actions": []}')
+    monkeypatch.setattr(agent, "chat_model", lambda name: scripted(call("search_course_notes", {"query": "x"}),
+                                                                    say("Use <- [N004].")))
+    at = user.at
+    at.chat_input[0].set_value("What is the difference between <- and =?").run()
+    assert "Used: course notes" in " ".join(m.value for m in at.markdown)
+    at.switch_page("product/memory.py").run()
+    assert "Developer view" not in [e.label for e in at.expander]
+    assert not any("search_course_notes" in str(df.value.to_dict()) for df in at.dataframe)
+
+
+def test_no_brain_emoji_in_the_product():
+    files = [ROOT / "app.py", *(ROOT / "product").glob("*.py"),
+             *[ROOT / "data360" / n for n in ("auth.py", "health.py", "product_ui.py", "navigation.py", "paths.py")]]
+    assert [f.name for f in files if "🧠" in f.read_text()] == []

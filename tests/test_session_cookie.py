@@ -1,3 +1,4 @@
+import re
 import sys
 import time
 import types
@@ -11,7 +12,7 @@ from data360 import session_cookie
 from data360.product_ui import GREETING
 
 ROOT = Path(__file__).resolve().parents[1]
-SIGN_IN_TITLE = "🧠 Data360 R Tutor"
+SIGN_IN_TITLE = "Data360 R Tutor"
 
 
 @pytest.fixture()
@@ -139,3 +140,41 @@ def test_diagnostics_never_show_the_token():
     shown = at.markdown[0].value
     assert "rt-very-secret-token" not in shown
     assert "'cookie seen at page load': 'yes'" in shown and "'cookie wanted': 'yes'" in shown
+
+
+def _code_from(html):
+    return re.search(r"code\W+([A-Za-z0-9_-]{20,})", html).group(1)
+
+
+def test_server_mode_sends_only_a_one_time_code(env, monkeypatch):
+    from data360 import cookie_routes
+
+    monkeypatch.setenv("DATA360_SERVER_ROUTES", "1")
+    at = _sign_in(_app(), keep=True)
+    sets = [w for w in env.writes if "d360/session" in w]
+    assert sets and all("rt-user-1-0001" not in w for w in sets)
+    code = _code_from(sets[-1])
+    assert cookie_routes.redeem(code) == "rt-user-1-0001"
+    env.writes.clear()
+    at.run()
+    assert not [w for w in env.writes if "d360/session" in w or "d360_session=rt" in w]
+    assert at.session_state["_cookie_server_at"]
+
+
+def test_server_mode_falls_back_to_script_cookie(env, monkeypatch):
+    monkeypatch.setenv("DATA360_SERVER_ROUTES", "1")
+    at = _sign_in(_app(), keep=True)
+    pending = dict(at.session_state["_cookie_code"])
+    pending["issued"] -= 30
+    at.session_state["_cookie_code"] = pending
+    env.writes.clear()
+    at.run()
+    assert _set_tokens(env.writes) == ["rt-user-1-0001"] and at.session_state["_cookie_mode"] == "script"
+
+
+def test_server_mode_sign_out_calls_the_route(env, monkeypatch):
+    monkeypatch.setenv("DATA360_SERVER_ROUTES", "1")
+    at = _sign_in(_app(), keep=True)
+    env.writes.clear()
+    next(b for b in at.button if b.label == "Sign out").click().run()
+    assert any("d360/signout" in w for w in env.writes)

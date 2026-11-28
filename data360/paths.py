@@ -18,7 +18,7 @@ LOGO_FILE = ROOT / "assets" / "data360_logo.png"
 
 
 def logo() -> str:
-    return str(LOGO_FILE) if LOGO_FILE.exists() else "🧠"
+    return str(LOGO_FILE) if LOGO_FILE.exists() else ":material/school:"
 
 
 # Here I decide where the memory database lives. DATA360_DB lets the tests and the lab use a throwaway

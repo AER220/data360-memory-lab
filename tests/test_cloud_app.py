@@ -288,7 +288,7 @@ def test_settings_delete_account_signs_out(db):
     _button(at, "Yes, delete my account").click().run()
     assert all(db.tables[t] == [] for t in db.tables)
     assert "sb_user" not in at.session_state
-    assert [t.value for t in at.title] == ["🧠 Data360 R Tutor"]
+    assert [t.value for t in at.title] == ["Data360 R Tutor"]
 
 
 def test_academic_lab_only_on_sqlite_backend(db, monkeypatch):
@@ -335,7 +335,7 @@ def test_tool_use_caption_usage_and_developer_view(db, tools_on, monkeypatch):
                              say("Use <- for assignment; = also works at top level [N004].")))
     at = _signed_in()
     _ask(at, "What is the difference between <- and =?")
-    assert "Used: search_course_notes" in _markdown(at)
+    assert "Used: course notes" in _markdown(at)
     assert any(e.label == "Sources · 1" for e in at.expander)
     assert db.tables["usage"][0]["messages"] == 2
     meta = db.tables["messages"][1]["metadata"]
@@ -358,7 +358,7 @@ def test_web_search_shows_from_the_web_links(db, tools_on, monkeypatch):
     at = _signed_in()
     _ask(at, "What is new in the latest dplyr release?")
     text = _markdown(at)
-    assert "From the web" in text and GENERAL_LABEL not in text and "Used: web_search" in text
+    assert "From the web" in text and GENERAL_LABEL not in text and "Used: web search" in text
     assert "https://posit.co/blog/dplyr-1-2" in _markdown(at)
 
 
@@ -372,7 +372,7 @@ def test_quiz_card_saves_attempts(db, tools_on, monkeypatch):
     at = _signed_in()
     _ask(at, "Quiz me on data frames")
     mid = db.tables["messages"][1]["id"]
-    assert "Quiz: data frames" in _markdown(at) and "Used: make_quiz" in _markdown(at)
+    assert "Quiz: data frames" in _markdown(at) and "Used: quiz maker" in _markdown(at)
     at.radio(key=f"quiz_{mid}_0").set_value("head()")
     at.radio(key=f"quiz_{mid}_1").set_value("ncol()")
     at.radio(key=f"quiz_{mid}_2").set_value("df$col")

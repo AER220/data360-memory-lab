@@ -13,6 +13,7 @@ from .avatar import avatar_png, initials
 from .config import setting
 from .paths import logo
 from .sources import cited_ids
+from .theme import CSS, inject_css
 from .timeutil import parse
 
 PRODUCT_NAME = "Data360 R Tutor"
@@ -24,9 +25,17 @@ PROGRESS_PAGE = "product/progress.py"
 SETTINGS_PAGE = "product/settings.py"
 ABOUT_PAGE = "product/about.py"
 GUEST_CHAT_PAGE = "product/guest_chat.py"
-EXAMPLES = ["Explain a data frame", "Quiz me on dplyr", "Fix my R error", "Make a ggplot"]
+STARTERS = [
+    {"title": "Explain a data frame", "hint": "What it is, with a tiny example", "icon": ":material/table_chart:"},
+    {"title": "Quiz me on dplyr", "hint": "3 quick questions to test yourself", "icon": ":material/quiz:"},
+    {"title": "Fix my R error", "hint": "Paste the error and the line of code", "icon": ":material/bug_report:"},
+    {"title": "Make a ggplot", "hint": "Build a chart step by step", "icon": ":material/bar_chart:"},
+]
+EXAMPLES = [s["title"] for s in STARTERS]
 PREFILL = {"Fix my R error": "Fix my R error: "}
-GREETING = "Hi! What would you like to learn in R today?"
+GREETING = "Hi! What shall we learn in R today?"
+TOOL_NAMES = {"search_course_notes": "course notes", "explain_r_error": "R error lookup", "make_quiz": "quiz maker",
+              "web_search": "web search"}
 GENERAL_LABEL = "General knowledge, not from course notes"
 WEB_LABEL = "From the web"
 CHART_BLUE = "#2563C0"
@@ -35,47 +44,13 @@ TEAM_REVIEWED = "Reviewed by the tutor team"
 TEAM_NOT_REVIEWED = "Answered by the tutor team (not reviewed)"
 NOT_CONFIGURED = "The tutor's AI service isn't set up yet, so answers come from the course notes only."
 
-CSS = """
-<style>
-#MainMenu, footer, [data-testid="stDecoration"] {visibility: hidden; height: 0;}
-.block-container {max-width: 820px; padding-top: 2rem;}
-.st-key-examples button {min-height: 4.2rem; text-align: left; justify-content: flex-start; white-space: normal;
-    border-radius: 14px; border: 1px solid #D6E2F5; background: #FFFFFF;}
-.st-key-examples button:hover {border-color: #2563C0; color: #2563C0;}
-.st-key-examples button p {font-size: 0.95rem;}
-.d360-welcome {text-align: center; margin: 2.5rem 0 1.2rem 0;}
-.d360-greeting {text-align: center; font-size: 1.55rem; font-weight: 600; margin: 0.4rem 0 1.4rem 0;}
-.d360-brand {font-size: 1.1rem; font-weight: 700; margin-bottom: 0;}
-.d360-chips, .d360-tags {display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.25rem 0 0.35rem 0;}
-.d360-chip {display: inline-block; padding: 0.12rem 0.6rem; border-radius: 999px; font-size: 0.78rem;
-    border: 1px solid #D6E2F5; background: #F3F7FD; color: #1C2430; text-decoration: none;}
-.d360-chip:hover {border-color: #2563C0; color: #2563C0;}
-.d360-tag {display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.72rem;
-    line-height: 1.5; border: 1px solid #E3E6EB; background: #F6F7F9; color: #4A5260;}
-.d360-tag.blue {border-color: #D6E2F5; background: #EEF3FB; color: #1F4E96;}
-.d360-tag.green {border-color: #C9EBDD; background: #EAF7F1; color: #1E6B53;}
-[data-testid="stChatMessage"] {padding: 0.6rem 0.4rem;}
-[data-testid="stChatInput"] input[type="file"] {position: absolute !important; width: 1px !important;
-    height: 1px !important; opacity: 0 !important; overflow: hidden !important; clip: rect(0 0 0 0) !important;}
-section[data-testid="stSidebar"] .stButton button {justify-content: flex-start; text-align: left;}
-@media (max-width: 640px) {
-  .block-container {padding: 1rem 0.75rem 6rem 0.75rem;}
-  .d360-welcome {margin-top: 1.2rem;}
-  .d360-greeting {font-size: 1.25rem; margin-bottom: 1rem;}
-  .st-key-examples button {min-height: 3rem;}
-}
-</style>
-"""
+
 
 
 def is_developer() -> bool:
     user = current_user()
     allowed = {e.strip().lower() for e in setting("DATA360_DEVELOPER_EMAILS").split(",") if e.strip()}
     return bool(user and str(user.get("email", "")).lower() in allowed)
-
-
-def inject_css() -> None:
-    st.markdown(CSS, unsafe_allow_html=True)
 
 
 def group_chats(chats: list[dict], now: datetime | None = None) -> list[tuple[str, list[dict]]]:
@@ -135,7 +110,8 @@ def label_tags(message: dict, general_label: bool = True) -> list[tuple[str, str
     elif sources is not None and general_label and not any(s.get("cited") for s in sources):
         tags.append((GENERAL_LABEL, ""))
     if message.get("tools_used"):
-        tags.append(("Used: " + ", ".join(message["tools_used"]), ""))
+        names = list(dict.fromkeys(TOOL_NAMES.get(t, t.replace("_", " ")) for t in message["tools_used"]))
+        tags.append(("Used: " + ", ".join(names), ""))
     team = message.get("team")
     if team:
         tags.append((TEAM_REVIEWED if team.get("reviewed") else TEAM_NOT_REVIEWED, "green"))
@@ -258,12 +234,12 @@ def render_image_tag(info: dict | None) -> None:
 
 
 def render_memory_note() -> None:
-    st.page_link(MEMORY_PAGE, label="Memory updated · Manage", icon=":material/bookmark_added:")
+    st.page_link(MEMORY_PAGE, label="Memory updated", icon=":material/bookmark_added:")
 
 
 def greeting(name: str | None = None) -> str:
     name = " ".join((name or "").split())[:30]
-    return f"Hi {name}! What would you like to learn in R today?" if name else GREETING
+    return f"Hi {name}! What shall we learn in R today?" if name else GREETING
 
 
 def render_welcome(name: str | None = None) -> str | None:
@@ -275,9 +251,11 @@ def render_welcome(name: str | None = None) -> str | None:
     clicked = None
     with st.container(key="examples"):
         cols = st.columns(2)
-        for i, example in enumerate(EXAMPLES):
-            if cols[i % 2].button(example, key=f"example_{i}", width="stretch"):
-                clicked = example
+        for i, starter in enumerate(STARTERS):
+            with cols[i % 2].container(border=True, key=f"starter_{i}"):
+                if st.button(starter["title"], key=f"example_{i}", icon=starter["icon"], width="stretch"):
+                    clicked = starter["title"]
+                st.caption(starter["hint"])
     if clicked in PREFILL:
         st.session_state["_prefill_box"] = PREFILL[clicked]
         st.rerun()
@@ -354,19 +332,19 @@ def product_sidebar(active: str) -> None:
                             open_chat(None)
                         ss.pop("_confirm_chat_delete", None)
                         st.rerun()
-    sb.divider()
-    sb.page_link(CHAT_PAGE, label="Chat", icon="💬")
-    sb.page_link(MEMORY_PAGE, label="My memory", icon="🧠")
-    sb.page_link(PROGRESS_PAGE, label="Progress", icon="📈")
-    sb.page_link(SETTINGS_PAGE, label="Settings", icon="⚙️")
-    sb.page_link(ABOUT_PAGE, label="About & privacy", icon="🔒")
-    sb.divider()
-    face, who = sb.columns([1, 5], vertical_alignment="center")
-    face.image(user_avatar(), width=28)
-    who.text(user["email"])
-    if sb.button("Sign out", width="stretch", key="sign_out"):
-        sign_out()
-        st.rerun()
+    with sb.container(key="account_area"):
+        name = ss.get("display_name") or user["email"]
+        label = f"{initials(ss.get('display_name', ''), user['email'])} · {name[:28]}"
+        with st.popover(label, width="stretch", key="account_menu"):
+            st.page_link(MEMORY_PAGE, label="My memory", icon=":material/bookmark:")
+            st.page_link(PROGRESS_PAGE, label="Progress", icon=":material/insights:")
+            st.page_link(SETTINGS_PAGE, label="Settings", icon=":material/settings:")
+            st.page_link(ABOUT_PAGE, label="About & privacy", icon=":material/lock:")
+            st.divider()
+            st.caption(user["email"])
+            if st.button("Sign out", width="stretch", key="sign_out", icon=":material/logout:"):
+                sign_out()
+                st.rerun()
 
 
 def guest_sidebar() -> None:
@@ -382,8 +360,7 @@ def guest_sidebar() -> None:
         leave_guest()
         st.rerun()
     sb.divider()
-    sb.page_link(GUEST_CHAT_PAGE, label="Chat", icon="💬")
-    sb.page_link(ABOUT_PAGE, label="About & privacy", icon="🔒")
+    sb.page_link(ABOUT_PAGE, label="About & privacy", icon=":material/lock:")
 
 
 def setup_page(active: str) -> None:
