@@ -128,3 +128,47 @@ def test_missing_config_shows_message_and_demo_still_works(fake_supabase, monkey
 
 def test_auth_never_mentions_service_role():
     assert "service_role" not in (ROOT / "data360" / "auth.py").read_text().lower()
+
+
+def test_backend_found_from_any_working_folder(monkeypatch, tmp_path):
+    from data360 import auth, config
+
+    secrets = tmp_path / "repo" / ".streamlit" / "secrets.toml"
+    secrets.parent.mkdir(parents=True)
+    secrets.write_text('DATA360_BACKEND = "supabase"\n[section]\nDATA360_BACKEND = "ignored"\n', encoding="utf-8")
+    elsewhere = tmp_path / "somewhere_else"
+    elsewhere.mkdir()
+    monkeypatch.setattr(config, "SECRETS_FILE", secrets)
+    monkeypatch.setattr(config, "_from_secrets", lambda name: "")
+    monkeypatch.delenv("DATA360_SKIP_LOCAL_CONFIG")
+    monkeypatch.delenv("DATA360_BACKEND", raising=False)
+    monkeypatch.chdir(elsewhere)
+    assert config.setting("DATA360_BACKEND") == "supabase" and auth.backend() == auth.SUPABASE
+    monkeypatch.setenv("DATA360_BACKEND", "sqlite")
+    assert auth.backend() == auth.SQLITE
+
+
+def test_demo_mode_ends_after_idle_time():
+    def page():
+        import streamlit as st
+
+        from data360.auth import in_demo_mode
+
+        st.write(f"demo={in_demo_mode()}")
+
+    import time
+
+    at = AppTest.from_function(page)
+    at.session_state["demo_mode"] = True
+    at.session_state["_demo_seen"] = time.time() - 60
+    at.run()
+    assert at.markdown[0].value == "demo=True"
+    at.session_state["_demo_seen"] = time.time() - 31 * 60
+    at.run()
+    assert at.markdown[0].value == "demo=False" and "demo_mode" not in at.session_state
+
+
+def test_try_the_demo_starts_the_idle_clock(fake_supabase):
+    at = _app()
+    next(b for b in at.button if b.label == "Try the demo").click().run()
+    assert at.session_state["demo_mode"] is True and "_demo_seen" in at.session_state

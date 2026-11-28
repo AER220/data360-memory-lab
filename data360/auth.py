@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import streamlit as st
 
 from . import cloud
@@ -8,6 +10,7 @@ from .paths import logo
 
 SQLITE, SUPABASE = "sqlite", "supabase"
 CONFIRM_EMAIL = "Account created. Check your email to confirm it, then sign in."
+DEMO_IDLE_SECONDS = 30 * 60
 
 
 def backend() -> str:
@@ -36,7 +39,16 @@ def current_user() -> dict | None:
 
 
 def in_demo_mode() -> bool:
-    return bool(st.session_state.get("demo_mode"))
+    ss = st.session_state
+    if not ss.get("demo_mode"):
+        return False
+    now = time.time()
+    if now - ss.get("_demo_seen", now) > DEMO_IDLE_SECONDS:
+        ss.pop("demo_mode", None)
+        ss.pop("_demo_seen", None)
+        return False
+    ss["_demo_seen"] = now
+    return True
 
 
 def needs_sign_in() -> bool:
@@ -130,6 +142,7 @@ def account_page() -> None:
     st.caption("Just looking?")
     if st.button("Try the demo"):
         st.session_state["demo_mode"] = True
+        st.session_state["_demo_seen"] = time.time()
         st.rerun()
 
 
@@ -146,4 +159,5 @@ def account_sidebar() -> None:
         st.sidebar.info("Demo mode: fictional learners on SQLite.")
         if st.sidebar.button("Leave demo mode", width="stretch"):
             st.session_state.pop("demo_mode", None)
+            st.session_state.pop("_demo_seen", None)
             st.rerun()

@@ -585,3 +585,16 @@ def test_read_aloud_button_only_when_turned_on(db, tools_on):
     at.run()
     frames = at.get("iframe")
     assert frames and "speechSynthesis" in frames[0].proto.srcdoc
+
+
+def test_product_chat_box_has_mic_and_image_upload(db):
+    import inspect
+
+    import streamlit as st
+
+    major, minor = (int(x) for x in st.__version__.split(".")[:2])
+    assert (major, minor) >= (1, 67) and "accept_audio" in inspect.signature(st.chat_input).parameters
+    at = _signed_in()
+    box = at.chat_input[0].proto
+    assert box.accept_audio and box.accept_file and set(box.file_type) >= {".png", ".jpg", ".jpeg"}
+    assert box.max_upload_size_mb == 5

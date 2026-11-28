@@ -7,11 +7,14 @@ Works the same on a laptop (.env or nothing at all) and on Streamlit Community C
 from __future__ import annotations
 
 import os
+import tomllib
 
 from .paths import ROOT
 
 # I remember whether .env was read, so it is parsed only once per process.
 _dotenv_loaded = False
+SECRETS_FILE = ROOT / ".streamlit" / "secrets.toml"
+_secrets_cache: dict = {}
 
 
 # A switch the tests use to ignore local settings.
@@ -62,6 +65,21 @@ def _from_secrets(name: str) -> str:
     return str(value).strip()
 
 
+def _from_secrets_file(name: str) -> str:
+    if _skip_local() or not SECRETS_FILE.exists():
+        return ""
+    try:
+        stamp = (str(SECRETS_FILE), SECRETS_FILE.stat().st_mtime)
+        if _secrets_cache.get("stamp") != stamp:
+            _secrets_cache.update(stamp=stamp, data=tomllib.loads(SECRETS_FILE.read_text(encoding="utf-8")))
+        value = _secrets_cache["data"].get(name)
+    except Exception:
+        return ""
+    if value is None or isinstance(value, dict):
+        return ""
+    return str(value).strip()
+
+
 # Single lookup used by the whole app: environment (including .env) first, then Streamlit secrets,
 # then the default.
 def setting(name: str, default: str = "") -> str:
@@ -70,7 +88,7 @@ def setting(name: str, default: str = "") -> str:
     value = os.environ.get(name, "").strip()
     if value:
         return value
-    return _from_secrets(name) or default
+    return _from_secrets(name) or _from_secrets_file(name) or default
 
 
 # True when a setting has a non-empty value, used to decide which providers to offer.

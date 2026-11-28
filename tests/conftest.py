@@ -48,6 +48,14 @@ def mm(request, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_real_secrets_file(monkeypatch, tmp_path):
+    from data360 import config
+
+    monkeypatch.setattr(config, "SECRETS_FILE", tmp_path / "no_secrets_here.toml")
+    config._secrets_cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def no_network_llm_tools(monkeypatch):
     def blocked(*args, **kwargs):
         raise RuntimeError("network calls are blocked in tests")
