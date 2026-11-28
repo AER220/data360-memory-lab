@@ -1,15 +1,20 @@
+import json
+import re
 import sys
 import types
+from concurrent.futures import Future
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
 from fake_supabase import FakeSupabase
 from streamlit.testing.v1 import AppTest
 
-from data360 import cloud
+from data360 import cloud, memory_writer
 from data360.embeddings import OpenAIEmbedder, get_embedder
-from data360.product_ui import EXAMPLES, GREETING
+from data360.product_ui import EXAMPLES, GENERAL_LABEL, GREETING, NOT_CONFIGURED
+from data360.prompting import TUTOR_SYSTEM
 
 ROOT = Path(__file__).resolve().parents[1]
 CHAT, MEMORY, PROGRESS, SETTINGS = "product/chat.py", "product/memory.py", "product/progress.py", "product/settings.py"
@@ -20,12 +25,43 @@ def db(monkeypatch, tmp_path):
     fake = FakeSupabase(rls=True)
     monkeypatch.setitem(sys.modules, "supabase", types.SimpleNamespace(create_client=lambda url, key: fake))
     monkeypatch.setattr(OpenAIEmbedder, "encode", lambda self, texts: get_embedder().encode(texts))
+    monkeypatch.setattr(memory_writer, "submit", _run_now)
     monkeypatch.setenv("DATA360_DB", str(tmp_path / "cloud.db"))
     monkeypatch.setenv("DATA360_BACKEND", "supabase")
     monkeypatch.setenv("SUPABASE_URL", "https://example-project.supabase.co")
     monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-test-key")
     monkeypatch.chdir(ROOT)
     return fake
+
+
+def _run_now(fn, *args):
+    future = Future()
+    future.set_result(fn(*args))
+    return future
+
+
+def _fake_openai(calls):
+    def create(**kw):
+        calls.append(kw)
+        if kw.get("stream"):
+            return iter([SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=p))])
+                         for p in ["AI in R ", "uses packages like tidymodels."]])
+        found = re.search(r"^- (\S+) \| semantic \|", kw["messages"][1]["content"], re.M)
+        if found:
+            actions = [{"op": "update", "memory_id": found.group(1), "text": "Learner prefers very short answers."}]
+        else:
+            actions = [{"op": "add", "category": "preference", "slot": "style", "text": "Learner prefers short answers."},
+                       {"op": "add", "category": "level", "text": "Learner's password is hunter2."}]
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({"actions": actions})))])
+
+    class OpenAI:
+        def __init__(self, **kw):
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
+    return types.SimpleNamespace(OpenAI=OpenAI)
+
+
+def _memory_links(at):
+    return [e for e in at.get("page_link") if "Memory updated" in str(e.proto)]
 
 
 def _signed_in(page=CHAT):
@@ -82,28 +118,49 @@ def test_example_card_sends_question_and_saves_chat(db):
     assert any(label.startswith("Sources · ") or label == "Notes checked" for label in labels)
 
 
-def test_remember_this_card_and_history(db):
+def test_background_memory_without_key_uses_rules_and_shows_note(db):
     at = _signed_in()
+    assert NOT_CONFIGURED in [w.value for w in at.warning]
     _ask(at, "I prefer short answers")
-    assert "Remember this?" in _markdown(at)
-    _button(at, "Remember").click().run()
+    assert "Remember this?" not in _markdown(at)
     mem = db.tables["memories"][0]
     assert mem["text"] == "I prefer short answers" and mem["user_id"] == "user-1" and mem["synthetic"] is False
     assert mem["session_id"] == db.tables["conversations"][0]["id"]
+    assert db.tables["messages"][1]["metadata"]["memory_updated"] is True
+    assert _memory_links(at)
     _ask(at, "How do I filter rows in R?")
-    prompt = str(at.session_state["last"]["user-1"]["prompt"])
-    assert 'LEARNER: "I prefer short answers"' in prompt and "learner=me" in prompt and "user-1" not in prompt
-    _button(at, "Not now").click().run()
-    assert not at.session_state["pending"].get("user-1")
+    prompt = at.session_state["last"]["user-1"]["prompt"]
+    assert 'LEARNER: "I prefer short answers"' in str(prompt) and "learner=me" in str(prompt)
+    assert "user-1" not in str(prompt) and prompt.system.startswith(TUTOR_SYSTEM)
+    assert len(db.tables["memories"]) == 1
 
 
-def test_remember_with_edit(db):
+def test_background_memory_with_model_adds_updates_and_filters(db, monkeypatch):
+    calls = []
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai-background-123456")
+    monkeypatch.setitem(sys.modules, "openai", _fake_openai(calls))
     at = _signed_in()
+    assert NOT_CONFIGURED not in [w.value for w in at.warning]
+    _ask(at, "tell me about AI and R connection")
+    assert "AI in R uses packages like tidymodels." in _markdown(at)
+    assert GENERAL_LABEL in [c.value for c in at.caption]
+    assert [m["text"] for m in db.tables["memories"]] == ["Learner prefers short answers."]
+    memory_call = next(c for c in calls if not c.get("stream"))
+    assert memory_call["model"] == "gpt-6-luna" and memory_call["response_format"] == {"type": "json_object"}
+    assert memory_call["messages"][0]["content"] == memory_writer.MEMORY_SYSTEM
+    assert _memory_links(at)
+    _ask(at, "Even shorter please")
+    current = [m["text"] for m in db.tables["memories"] if m["valid_to"] is None]
+    assert current == ["Learner prefers very short answers."] and len(db.tables["memories"]) == 2
+
+
+def test_memory_off_skips_background_memory(db):
+    at = _signed_in(SETTINGS)
+    next(t for t in at.toggle if t.label == "Remember things about me between chats").set_value(False).run()
+    at.switch_page(CHAT).run()
     _ask(at, "I prefer short answers")
-    cid = at.session_state["pending"]["user-1"][0]["cid"]
-    at.text_area(key=f"edit_text_{cid}").set_value("Keep answers short, please")
-    _button(at, "Save memory").click().run()
-    assert [m["text"] for m in db.tables["memories"]] == ["Keep answers short, please"]
+    assert db.tables["memories"] == [] and not at.session_state["memory_jobs"]
+    assert "MEMORY: off" in str(at.session_state["last"]["user-1"]["prompt"])
 
 
 def test_sidebar_groups_rename_delete_and_new_chat(db):
@@ -137,7 +194,6 @@ def test_daily_limit_blocks_with_friendly_message(db):
 def test_my_memory_groups_edit_delete_and_developer_view(db):
     at = _signed_in()
     _ask(at, "I prefer short answers")
-    _button(at, "Remember").click().run()
     at.switch_page(MEMORY).run()
     assert not at.exception
     assert "About you" in [h.value for h in at.subheader]

@@ -7,6 +7,7 @@ The same for every learner, read-only, never written by the app.
 # separate from personal memory is a key design choice.
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 
 import numpy as np
@@ -56,12 +57,34 @@ def _index(signature: str):
     return items, mat
 
 
+R_SYMBOLS = {
+    "<<-": "assignment assign arrow",
+    "<-": "assignment assign arrow",
+    "->": "assignment assign arrow",
+    "=": "assignment argument",
+    "%>%": "pipe",
+    "|>": "pipe",
+    "==": "comparison logical equal",
+    "!=": "comparison logical",
+    "%in%": "membership match",
+    "$": "column extract",
+    "::": "package namespace",
+    "~": "formula",
+}
+SYMBOL_PATTERN = re.compile(r"<<-|->|<-|%>%|\|>|%in%|==|!=|::|\$|~|(?<![=!<>])=(?!=)")
+
+
+def expand_query(query: str) -> str:
+    words = [R_SYMBOLS[m] for m in dict.fromkeys(SYMBOL_PATTERN.findall(query or ""))]
+    return " ".join([query] + words) if words else query
+
+
 # The best reference notes for a question, each with its similarity; empty when nothing passes COVER_MIN.
 def search_notes(query: str, k: int = 3, min_sim: float = COVER_MIN) -> list[dict]:
     notes, vec, mat = _note_index()
     if not notes:
         return []
-    sims = (mat @ vec.transform([query]).T).toarray().ravel()
+    sims = (mat @ vec.transform([expand_query(query)]).T).toarray().ravel()
     out = []
     top = float(sims.max()) if len(sims) else 0.0
     for i in np.argsort(-sims)[:k]:

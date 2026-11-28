@@ -24,6 +24,8 @@ EXAMPLES = [
     "What is the difference between <- and =?",
 ]
 GREETING = "Hi! What would you like to learn in R today?"
+GENERAL_LABEL = "General knowledge, not from course notes"
+NOT_CONFIGURED = "The tutor's AI service isn't set up yet, so answers come from the course notes only."
 
 CSS = """
 <style>
@@ -81,16 +83,25 @@ def _chips(sources: list[dict]) -> str:
     return '<div class="d360-chips">' + "".join(_chip(s) for s in sources) + "</div>"
 
 
-def render_sources(sources: list[dict] | None, key: str) -> None:
-    if not sources:
+def render_sources(sources: list[dict] | None, key: str, general_label: bool = True) -> None:
+    if sources is None:
         return
     cited = [s for s in sources if s.get("cited")]
     others = [s for s in sources if not s.get("cited")]
-    with st.expander(f"Sources · {len(cited)}" if cited else "Notes checked", expanded=False):
-        if cited:
+    if not cited and general_label:
+        st.caption(GENERAL_LABEL)
+    if cited:
+        with st.expander(f"Sources · {len(cited)}", expanded=False):
             st.markdown(_chips(cited), unsafe_allow_html=True)
-        if others and st.toggle("Other notes checked", key=f"others_{key}"):
+            if others and st.toggle("Other notes checked", key=f"others_{key}"):
+                st.markdown(_chips(others), unsafe_allow_html=True)
+    elif others:
+        with st.expander("Notes checked", expanded=False):
             st.markdown(_chips(others), unsafe_allow_html=True)
+
+
+def render_memory_note() -> None:
+    st.page_link(MEMORY_PAGE, label="Memory updated · Manage", icon=":material/bookmark_added:")
 
 
 def ensure_profile_loaded() -> None:

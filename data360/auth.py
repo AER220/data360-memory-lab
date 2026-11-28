@@ -81,7 +81,7 @@ def sign_up(email: str, password: str) -> tuple[bool, str]:
 
 def reset_user_state() -> None:
     for key in ("sb_manager", "cloud_chat", "pending", "last", "session_ids", "memory_on", "_profile_loaded",
-                "_confirm_privacy", "_confirm_chat_delete"):
+                "_confirm_privacy", "_confirm_chat_delete", "memory_jobs"):
         st.session_state.pop(key, None)
 
 

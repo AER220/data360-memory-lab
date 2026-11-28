@@ -38,14 +38,19 @@ def delete_chat(client, chat_id: str) -> None:
 
 
 def load_messages(client, chat_id: str) -> list[dict]:
-    rows = client.table("messages").select("role,content,metadata,created_at").eq("conversation_id", chat_id) \
+    rows = client.table("messages").select("id,role,content,metadata,created_at").eq("conversation_id", chat_id) \
         .order("created_at").execute().data
-    return [{**(r.get("metadata") or {}), "role": r["role"], "content": r["content"]} for r in rows]
+    return [{**(r.get("metadata") or {}), "id": r["id"], "role": r["role"], "content": r["content"]} for r in rows]
 
 
-def add_message(client, user_id: str, chat_id: str, role: str, content: str, metadata: dict | None = None) -> None:
-    client.table("messages").insert({"conversation_id": chat_id, "user_id": user_id, "role": role,
-                                     "content": content, "metadata": metadata or {}}).execute()
+def add_message(client, user_id: str, chat_id: str, role: str, content: str, metadata: dict | None = None) -> str:
+    rows = client.table("messages").insert({"conversation_id": chat_id, "user_id": user_id, "role": role,
+                                            "content": content, "metadata": metadata or {}}).execute().data
+    return rows[0]["id"] if rows else ""
+
+
+def update_message_metadata(client, message_id: str, metadata: dict) -> None:
+    client.table("messages").update({"metadata": metadata}).eq("id", message_id).execute()
 
 
 def memory_enabled(client, user_id: str) -> bool:

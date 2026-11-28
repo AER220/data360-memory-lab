@@ -36,3 +36,22 @@ def test_chips_escape_text_and_only_link_http():
                    {"id": "N2", "title": "ok", "url": "https://example.org/?a=1&b=\"2\""}])
     assert "<script>" not in html and "javascript:" not in html
     assert 'href="https://example.org/?a=1&amp;b=&quot;2&quot;"' in html
+
+
+def test_r_symbols_find_the_assignment_note():
+    from data360 import knowledge
+
+    assert [r["chunk_id"] for r in knowledge.search_notes("What is the difference between <- and =?")][:1] == ["N004"]
+    assert [r["chunk_id"] for r in knowledge.search_notes("what does %>% do")][:1] == ["N035"]
+    assert knowledge.search_notes("tell me about AI and R connection") == []
+    assert knowledge.expand_query("x == 1") == "x == 1 comparison logical equal"
+
+
+def test_tutor_prompt_answers_from_general_knowledge_but_demo_stays_strict():
+    from data360.prompting import SYSTEM, TUTOR_NO_REFERENCE, TUTOR_SYSTEM, build_prompt
+
+    tutor = build_prompt("tell me about AI and R connection", None, [], memory_on=False, tutor=True)
+    assert tutor.system == TUTOR_SYSTEM and TUTOR_NO_REFERENCE in tutor.user
+    assert "do not cover" not in tutor.user and "general knowledge anyway" in tutor.system
+    demo = build_prompt("tell me about AI and R connection", None, [], memory_on=False)
+    assert demo.system == SYSTEM and "The reference notes do not cover this question." in demo.user
