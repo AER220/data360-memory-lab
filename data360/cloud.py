@@ -73,6 +73,11 @@ def record_usage(client, messages: int = 1) -> None:
                                    "p_output_tokens": 0}).execute()
 
 
+def quiz_attempts(client, user_id: str, limit: int = 1000) -> list[dict]:
+    return client.table("quiz_attempts").select("topic,is_correct,created_at,conversation_id") \
+        .eq("user_id", user_id).order("created_at", desc=True).limit(limit).execute().data
+
+
 def save_quiz_attempts(client, rows: list[dict]) -> None:
     if rows:
         client.table("quiz_attempts").insert(rows).execute()

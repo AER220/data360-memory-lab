@@ -27,6 +27,7 @@ EXAMPLES = [
 GREETING = "Hi! What would you like to learn in R today?"
 GENERAL_LABEL = "General knowledge, not from course notes"
 WEB_LABEL = "From the web"
+CHART_BLUE = "#2563C0"
 TEAM_BUTTON = "Ask the tutor team"
 TEAM_REVIEWED = "Reviewed by the tutor team"
 TEAM_NOT_REVIEWED = "Answered by the tutor team (not reviewed)"
@@ -86,6 +87,16 @@ def _chip(s: dict) -> str:
 
 def _chips(sources: list[dict]) -> str:
     return '<div class="d360-chips">' + "".join(_chip(s) for s in sources) + "</div>"
+
+
+def tag_chips(labels: list[str]) -> str:
+    return '<div class="d360-chips">' + "".join(f'<span class="d360-chip">{html.escape(t)}</span>' for t in labels) + \
+        "</div>"
+
+
+def request_quiz(topic: str) -> None:
+    st.session_state["_quiz_request"] = topic
+    st.switch_page(CHAT_PAGE)
 
 
 def render_web(web: list[dict] | None) -> None:

@@ -1,10 +1,11 @@
 import streamlit as st
 
-from data360 import agent, cloud, memory_writer, team
+from data360 import agent, cloud, knowledge, memory_writer, quiz, team
 from data360.answer import OFFLINE, ReplyStream, default_model, default_provider
 from data360.auth import current_user, get_client
-from data360.product_ui import (EXAMPLES, GREETING, LOGO, NOT_CONFIGURED, TEAM_BUTTON, render_memory_note,
-                                render_quiz, render_sources, render_team, render_used, setup_page, source_list)
+from data360.product_ui import (EXAMPLES, GREETING, LOGO, NOT_CONFIGURED, TEAM_BUTTON, open_chat,
+                                render_memory_note, render_quiz, render_sources, render_team, render_used, setup_page,
+                                source_list)
 from data360.sources import strip_model_sources
 from data360.turn import prepare_turn
 from data360.ui import manager
@@ -16,10 +17,42 @@ uid = user["id"]
 mm = manager()
 ss.setdefault("last", {})
 ss.setdefault("memory_jobs", {})
+provider = default_provider()
+
+
+def _start_quiz(topic: str) -> None:
+    if not agent.tools_available(provider):
+        st.warning("Quizzes need the tutor's AI service, which isn't set up yet.")
+        return
+    if cloud.DAILY_LIMIT - cloud.messages_today(client, uid) <= 0:
+        st.warning(cloud.LIMIT_MESSAGE)
+        return
+    try:
+        made = quiz.generate_quiz(topic, knowledge.search_notes(topic))
+    except Exception:
+        st.error("Could not create a quiz right now. Please try again.")
+        return
+    open_chat(None)
+    new_chat = ss["cloud_chat"]
+    new_chat["id"] = cloud.create_chat(client, uid, f"Quiz: {made['topic']}")
+    msg = {"role": "assistant", "content": f"Here's a quick quiz on **{made['topic']}**. Pick an answer for each "
+                                          "question, then check your answers.",
+           "answered_by": f"OpenAI {default_model(provider)}", "warning": "", "memory_on": ss.get("memory_on", True),
+           "sources": None, "tools_used": ["make_quiz"], "tool_log": [], "web": [], "quiz": made}
+    msg["id"] = cloud.add_message(client, uid, new_chat["id"], "assistant", msg["content"],
+                                  {k: v for k, v in msg.items() if k not in ("role", "content")})
+    cloud.touch_chat(client, new_chat["id"])
+    cloud.record_usage(client, 1)
+    new_chat["messages"].append(msg)
+
+
+quiz_request = ss.pop("_quiz_request", None)
+if quiz_request:
+    _start_quiz(quiz_request)
+
 chat = ss["cloud_chat"]
 messages = chat["messages"]
 memory_on = ss.get("memory_on", True)
-provider = default_provider()
 
 if provider == OFFLINE:
     st.warning(NOT_CONFIGURED)

@@ -210,14 +210,60 @@ def test_my_memory_groups_edit_delete_and_developer_view(db):
     assert any("LEARNER QUESTION" in c.value for c in at.code)
 
 
-def test_progress_shows_three_numbers(db):
-    at = _signed_in()
-    _ask(at, "What is a vector in R?")
-    at.switch_page(PROGRESS).run()
+def _seed_progress(db):
+    for i, (topic, ok) in enumerate([("Data frames", False), ("data frame", False), ("Data frames", True)]):
+        db.tables["quiz_attempts"].append({"user_id": "user-1", "topic": topic, "is_correct": ok, "conversation_id": "q1",
+                                           "created_at": f"2026-11-20T10:00:0{i}+00:00", "id": f"a{i}"})
+    for mid, etype, mtype, topic, slot, text in [
+            ("t1", "topic_studied", "episodic", "Factors", "", "Learner studies factors."),
+            ("e1", "error_encountered", "episodic", "dplyr", "", "could not find function %>%"),
+            ("e2", "error_encountered", "episodic", "dplyr", "", "could not find function %>% again"),
+            ("p1", "preference_stated", "semantic", "background", "background", "Learner is new to R."),
+            ("p2", "preference_stated", "semantic", "goal", "goal", "Learner is preparing an IST 687 project.")]:
+        db.tables["memories"].append({"user_id": "user-1", "memory_id": mid, "event_type": etype, "memory_type": mtype,
+                                      "topic": topic, "slot": slot, "text": text, "importance": 6,
+                                      "created_at": f"2026-11-2{mid[-1]}T09:00:00+00:00", "status": "active"})
+
+
+def test_progress_empty_state(db):
+    at = _signed_in(PROGRESS)
+    assert "Your progress shows up here as you chat and take quizzes" in _markdown(at)
+    assert "Take a quick quiz" in [b.label for b in at.button] and not at.metric
+
+
+def test_progress_page_from_saved_data(db):
+    _seed_progress(db)
+    at = _signed_in(PROGRESS)
     assert not at.exception
     values = {m.label: m.value for m in at.metric}
-    assert values["Chats"] == "1" and values["Messages today"] == f"1 of {cloud.DAILY_LIMIT}"
-    assert any("coming soon" in i.value for i in at.info)
+    assert values == {"Quiz answers": "3", "Correct": "33%", "Topics studied": "2"}
+    text = _markdown(at)
+    assert "**Data frames**" in text and "**dplyr**" in text and "**Factors**" in text
+    captions = [c.value for c in at.caption]
+    assert "1 of 3 correct" in captions and "Studied, not quizzed yet" in captions
+    assert any(c.startswith("2 mistakes since") for c in captions)
+    assert "Learner is new to R." in text and "Learner is preparing an IST 687 project." in text
+    assert len(at.get("vega_lite_chart")) == 2
+    assert db.rpc_calls.count("match_memories") == 0
+
+
+def test_quiz_me_opens_a_new_quiz_chat(db, monkeypatch):
+    from data360 import quiz
+
+    _seed_progress(db)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai-progress-123456")
+    made = []
+    monkeypatch.setattr(quiz, "generate_quiz", lambda topic, refs: made.append(topic) or dict(QUIZ, topic=topic))
+    at = _signed_in(PROGRESS)
+    next(b for b in at.button if b.key == "practise_0").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert made == ["Data frames"]
+    chat = db.tables["conversations"][-1]
+    assert chat["title"] == "Quiz: Data frames" and at.session_state["cloud_chat"]["id"] == chat["id"]
+    msgs = [m for m in db.tables["messages"] if m["conversation_id"] == chat["id"]]
+    assert len(msgs) == 1 and msgs[0]["role"] == "assistant" and msgs[0]["metadata"]["quiz"]["topic"] == "Data frames"
+    assert db.tables["usage"][0]["messages"] == 1
+    assert "Quiz: Data frames" in _markdown(at)
 
 
 def test_settings_memory_toggle_and_delete_data(db):
