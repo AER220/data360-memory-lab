@@ -1,3 +1,8 @@
+"""The guest preview.
+
+We show memory with a made-up learner, Sam, and we never write what the visitor types. Two limits
+apply: five messages in this browser, and one hundred guest messages a day for the whole app.
+"""
 from __future__ import annotations
 
 import threading
@@ -20,6 +25,7 @@ SESSION_DONE = "That's the end of the guest preview. Create a free account to ke
 DAILY_DONE = "The guest preview is busy today. Create a free account to keep chatting."
 
 
+# A made-up learner, Sam, with a level, a style preference and a repeated dplyr mistake. Every guest sees the same story.
 def _sample_events() -> list[dict]:
     start = datetime.now(timezone.utc) - timedelta(days=12)
 
@@ -54,6 +60,7 @@ def sample_manager() -> MemoryManager:
     return mm
 
 
+# The daily guest cap is for the whole server, not one browser, so the counter lives on the process and the lock stops two requests adding at once.
 @st.cache_resource(show_spinner=False)
 def _counter() -> dict:
     return {"day": date.today(), "count": 0, "lock": threading.Lock()}
@@ -92,5 +99,6 @@ def can_ask() -> tuple[bool, str]:
     return True, ""
 
 
+# Leave one guest message for the answer itself.
 def tool_budget() -> int:
     return max(0, min(TOOL_BUDGET, daily_left() - 1))

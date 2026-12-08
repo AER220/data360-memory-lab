@@ -18,7 +18,7 @@ sidebar(mm)
 st.title("Memory Timeline")
 st.caption("How one learner's memory changes over the semester: written, superseded, consolidated, forgotten.")
 
-# Nothing to show until a dataset is loaded, so I stop early with a hint. Like the Chat page, I list the
+# Nothing to show until a dataset is loaded, so we stop early with a hint. Like the Chat page, we list the
 # demo learners and the users created in this browser session (with saved memories), not every
 # classmate's user.
 stored = set(mm.store.learners())

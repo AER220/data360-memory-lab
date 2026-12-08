@@ -1,3 +1,7 @@
+"""Three-question R quizzes, written by the model from the course notes.
+
+We drop any question that is the wrong shape, and we only keep a source id if it is one of the notes we sent.
+"""
 from __future__ import annotations
 
 from pydantic import BaseModel
@@ -42,6 +46,7 @@ def _quiz_model():
     return ChatOpenAI(**kwargs).with_structured_output(Quiz)
 
 
+# We drop a question that is the wrong shape, and we keep a source id only when it is one of the notes we actually sent.
 def generate_quiz(topic: str, refs: list[dict]) -> dict:
     notes = "\n".join(f"[{r.get('chunk_id')}] {r.get('title', '')}: {r.get('text', '')[:500]}" for r in refs)
     quiz = _quiz_model().invoke([("system", QUIZ_SYSTEM),

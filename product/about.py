@@ -1,3 +1,7 @@
+"""About and privacy, readable before anyone signs in.
+
+We say what is stored, what a guest session keeps (nothing they type), and how to delete data or the account.
+"""
 import streamlit as st
 
 from data360.auth import current_user, in_guest_mode

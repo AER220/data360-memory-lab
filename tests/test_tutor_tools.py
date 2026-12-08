@@ -1,3 +1,8 @@
+"""The tutor's tools, with search and the quiz model faked.
+
+Course-note ids are kept for citation. The budget blocks a further call. Web search is absent
+unless a key is set, and only http links are kept.
+"""
 from data360 import quiz, tutor_tools
 from data360.tutor_tools import LIMIT_REPLY, ToolRun, build_tools
 

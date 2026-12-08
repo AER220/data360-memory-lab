@@ -1,3 +1,9 @@
+"""A small stand-in for the Supabase client.
+
+Tables live in memory. When we turn the row check on, a query only sees the signed-in user. The
+same database functions the app calls (memory search, usage, delete) are implemented here, so tests
+never open a real project.
+"""
 import copy
 import itertools
 import time
@@ -48,6 +54,7 @@ class FakeAuth:
     def get_session(self):
         return self.session
 
+    # A refresh token works once. We forget it on use, so a second try fails the way Supabase does.
     def refresh_session(self, refresh_token=None):
         token = refresh_token or (self.session.refresh_token if self.session else None)
         self.db.log.append(("refresh", token))
@@ -186,6 +193,7 @@ class FakeSupabase:
     def now(self):
         return (datetime(2026, 11, 28, tzinfo=timezone.utc) + timedelta(microseconds=next(self._clock))).isoformat()
 
+    # When the row check is on, a query only sees rows for the signed-in user.
     def allowed(self, row):
         return not self.rls or row.get("user_id") == self.uid
 
@@ -218,6 +226,7 @@ class FakeSupabase:
                 if q.get("conversation_id") == row["id"]:
                     q["conversation_id"] = None
 
+    # Same idea as the database function: cosine similarity, skip closed memories, keep the caller's rows.
     def rpc_match_memories(self, query_embedding, match_count=20, min_similarity=0.2):
         q = np.asarray(query_embedding, dtype=np.float32)
         now = datetime.now(timezone.utc)

@@ -1,3 +1,8 @@
+"""The keep-me-signed-in routes.
+
+A one-time code becomes an HttpOnly cookie once. A second try, a late code, or a request from
+another site is refused. Signing out clears the cookie.
+"""
 import re
 import time
 from pathlib import Path

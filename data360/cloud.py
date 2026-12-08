@@ -1,3 +1,8 @@
+"""Chats, profile, usage and quizzes for a signed-in learner, stored in Supabase.
+
+Every call goes out with the anon key. Row level security is what keeps one account from reading
+another. The daily cap is 50 counted messages.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -17,6 +22,7 @@ def list_chats(client) -> list[dict]:
     return client.table("conversations").select("id,title,updated_at").order("updated_at", desc=True).execute().data
 
 
+# The first line of the question, shortened, so the sidebar title stays one line.
 def create_chat(client, user_id: str, first_message: str) -> str:
     title = " ".join(first_message.split())[:TITLE_LEN] or "New chat"
     rows = client.table("conversations").insert({"user_id": user_id, "title": title}).execute().data
@@ -37,6 +43,7 @@ def delete_chat(client, chat_id: str) -> None:
     client.table("conversations").delete().eq("id", chat_id).execute()
 
 
+# Metadata holds sources, quizzes and image readings. We fold it back onto the message the page draws.
 def load_messages(client, chat_id: str) -> list[dict]:
     rows = client.table("messages").select("id,role,content,metadata,created_at").eq("conversation_id", chat_id) \
         .order("created_at").execute().data
@@ -80,6 +87,7 @@ def messages_today(client, user_id: str) -> int:
     return int(rows[0]["messages"]) if rows else 0
 
 
+# The database adds the count itself, so two messages landing together cannot overwrite each other.
 def record_usage(client, messages: int = 1) -> None:
     client.rpc("increment_usage", {"p_messages": max(1, int(messages)), "p_input_tokens": 0,
                                    "p_output_tokens": 0}).execute()
@@ -95,6 +103,7 @@ def save_quiz_attempts(client, rows: list[dict]) -> None:
         client.table("quiz_attempts").insert(rows).execute()
 
 
+# These call database functions that delete only the signed-in account's rows.
 def delete_my_data(client) -> None:
     client.rpc("delete_my_data", {}).execute()
 

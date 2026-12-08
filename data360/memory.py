@@ -83,7 +83,7 @@ class Context:
     profile: list[Memory] = field(default_factory=list)
     memories: list[Retrieved] = field(default_factory=list)
 
-    # Here I split the profile into presentation preferences (applied to every answer) and other
+    # Here we split the profile into presentation preferences (applied to every answer) and other
     # facts (used as context), so the prompt can treat them differently.
     @property
     def preferences(self) -> list[Memory]:
@@ -110,7 +110,7 @@ class Context:
         return out
 
 
-# Write filter: I only keep events that will help later. Small talk and distractors never enter
+# Write filter: we only keep events that will help later. Small talk and distractors never enter
 # memory.
 def should_store(event: dict) -> bool:
     """WRITE FILTER: keep useful learning events, skip small talk and distractors."""
@@ -149,7 +149,7 @@ class MemoryManager:
         self._reembed_if_needed()
 
     # ------------------------------------------------------------------ helpers
-    # If the embedder changed since the vectors were saved, I re-embed every memory so old and new
+    # If the embedder changed since the vectors were saved, we re-embed every memory so old and new
     # vectors are comparable.
     def _reembed_if_needed(self) -> None:
         sig = self.store.get_meta("embedder_signature")
@@ -190,7 +190,7 @@ class MemoryManager:
                            event.get("event_id", ""), event.get("text", "")[:80])
             return "skipped", ""
         created = iso(parse(event.get("timestamp") or now_ts))
-        # I keep the dataset's event id when there is one, so memory ids match the proposal (e001,
+        # We keep the dataset's event id when there is one, so memory ids match the proposal (e001,
         # e009 ...).
         mid = event.get("event_id") or f"m_{uuid.uuid4().hex[:8]}"
         m = Memory(
@@ -202,7 +202,7 @@ class MemoryManager:
         )
         self.store.add(m, self.embedder.encode([m.text])[0])
         self.store.log(created, m.learner_id, "write", mid, m.text[:80])
-        # I do not delete the old fact: I close it with valid_to, so history is kept but retrieval
+        # We do not delete the old fact: we close it with valid_to, so history is kept but retrieval
         # skips it.
         # UPDATE: explicit supersedes link, or same profile slot replaced by a newer statement
         targets = []
@@ -241,7 +241,7 @@ class MemoryManager:
             skipped += status == "skipped"
         return {"saved": saved, "skipped": skipped}
 
-    # When the learner edits a memory I write a new current version that supersedes the old one,
+    # When the learner edits a memory we write a new current version that supersedes the old one,
     # instead of overwriting the text.
     def correct(self, memory_id: str, new_text: str, now_ts=None) -> str:
         """Learner edit: the new text becomes current, the old row stays as history."""
@@ -256,7 +256,7 @@ class MemoryManager:
         return mid
 
     # ------------------------------------------------------------------ RETRIEVE
-    # Recency halves every recency_half_life_days days since the memory was written. I measure from
+    # Recency halves every recency_half_life_days days since the memory was written. We measure from
     # created_at, not last_accessed, so asking the same question twice ranks memories the same way
     # both times. Access still matters for forgetting (see strength()).
     def recency(self, m: Memory, as_of) -> float:
@@ -298,7 +298,7 @@ class MemoryManager:
             out.append(Retrieved(m, rel, rec, imp, p.w_rel * rel + p.w_rec * rec + p.w_imp * imp))
         out.sort(key=lambda r: r.score, reverse=True)
         out = out[:k]
-        # When a memory is actually used I record the access; this keeps useful memories fresh
+        # When a memory is actually used we record the access; this keeps useful memories fresh
         # (spacing effect).
         if touch:
             for r in out:
@@ -373,7 +373,7 @@ class MemoryManager:
                 continue
             mems.sort(key=lambda m: m.created_at)
             sessions = ", ".join(sorted({m.session_id for m in mems}))
-            # An LLM summariser can be plugged in; by default I join short versions of the episodes so
+            # An LLM summariser can be plugged in; by default we join short versions of the episodes so
             # the result is deterministic.
             if summarizer:
                 text = summarizer([m.text for m in mems])

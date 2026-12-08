@@ -1,3 +1,8 @@
+"""The background memory writer, with the model faked.
+
+We check the three-action cap, updates that supersede, the rules fallback, and that passwords,
+grades and other sensitive text are never saved.
+"""
 import json
 
 import pytest

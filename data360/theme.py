@@ -1,3 +1,8 @@
+"""Colours and CSS for the product look.
+
+We hide Streamlit's own menu and footer, style the sign-in card and the starter cards, and tighten
+the layout on a narrow screen.
+"""
 from __future__ import annotations
 
 import streamlit as st
@@ -5,6 +10,7 @@ import streamlit as st
 BLUE = "#2563C0"
 GREEN = "#2CC69A"
 
+# st-key- names come from the key= we pass to Streamlit containers. The narrow-screen rules kick in under 640px.
 CSS = """
 <style>
 #MainMenu, footer, [data-testid="stDecoration"] {visibility: hidden; height: 0;}
