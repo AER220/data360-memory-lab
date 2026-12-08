@@ -3,7 +3,7 @@
 Works the same on a laptop (.env or nothing at all) and on Streamlit Community Cloud
 (App settings > Secrets). Missing secrets never raise. Key values are never printed or logged.
 """
-# Here I read settings and API keys from the environment, .env or Streamlit secrets.
+# Here we read settings and API keys from the environment, .env or Streamlit secrets.
 from __future__ import annotations
 
 import os
@@ -11,7 +11,7 @@ import tomllib
 
 from .paths import ROOT
 
-# I remember whether .env was read, so it is parsed only once per process.
+# We remember whether .env was read, so it is parsed only once per process.
 _dotenv_loaded = False
 SECRETS_FILE = ROOT / ".streamlit" / "secrets.toml"
 _secrets_cache: dict = {}
@@ -23,7 +23,7 @@ def _skip_local() -> bool:
     return os.environ.get("DATA360_SKIP_LOCAL_CONFIG", "") == "1"
 
 
-# I read .env myself instead of adding the python-dotenv package, to keep requirements small.
+# We read .env ourselves instead of adding the python-dotenv package, to keep requirements small.
 def load_dotenv() -> None:
     """Read KEY=VALUE lines from .env (if present) without extra dependencies. Existing env vars win."""
     global _dotenv_loaded
@@ -37,7 +37,7 @@ def load_dotenv() -> None:
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
             k, v = line.split("=", 1)
-            # I drop inline comments and surrounding quotes, so KEY="value"  # note still works.
+            # We drop inline comments and surrounding quotes, so KEY="value"  # note still works.
             v = v.split(" #", 1)[0].strip().strip('"').strip("'")
             if v:
                 # setdefault means a real environment variable always beats the .env file.
@@ -45,7 +45,7 @@ def load_dotenv() -> None:
 
 
 # Streamlit Cloud keeps keys in Secrets. Locally there is usually no secrets.toml, and plain
-# st.secrets access would raise an error, so I probe first.
+# st.secrets access would raise an error, so we probe first.
 def _from_secrets(name: str) -> str:
     if _skip_local():
         return ""
@@ -59,12 +59,13 @@ def _from_secrets(name: str) -> str:
     # Any problem with secrets (missing, malformed) just means 'no value', never a crash.
     except Exception:  # never let a missing or malformed secrets file crash the app
         return ""
-    # I only accept top-level text values; a [section] table is not a key.
+    # We only accept top-level text values; a [section] table is not a key.
     if value is None or isinstance(value, dict) or hasattr(value, "keys"):
         return ""
     return str(value).strip()
 
 
+# Tests and scripts are not inside a Streamlit run, so we also read secrets.toml ourselves. A table under a section heading is not a setting.
 def _from_secrets_file(name: str) -> str:
     if _skip_local() or not SECRETS_FILE.exists():
         return ""

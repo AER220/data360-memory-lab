@@ -1,5 +1,5 @@
 """Tests for the Lab 9: Memory Lab page and the lab9/ files it shows."""
-# I check that the page loads, that every step from the handout can be reached by clicking, that each
+# We check that the page loads, that every step from the handout can be reached by clicking, that each
 # part shows its Lab 3 to Lab 9 changes, and that the solution and live demo link are offered.
 import re
 from pathlib import Path

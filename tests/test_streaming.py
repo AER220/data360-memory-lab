@@ -1,3 +1,8 @@
+"""Streaming replies, with both providers faked.
+
+The offline template is yielded in small pieces. If a call fails before any text we fall back to
+that template. If it fails halfway we keep the partial answer and attach a warning.
+"""
 import sys
 import types
 from types import SimpleNamespace

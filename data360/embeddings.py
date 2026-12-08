@@ -8,7 +8,7 @@
 
 Every embedder returns L2-normalised dense float32 vectors, so cosine similarity is a dot product.
 """
-# Embeddings turn text into vectors so I can measure how similar a question is to each memory.
+# Embeddings turn text into vectors so we can measure how similar a question is to each memory.
 from __future__ import annotations
 
 import hashlib
@@ -18,11 +18,11 @@ from functools import lru_cache
 
 import numpy as np
 
-# I keep R operators like %>% and |> as whole tokens, because they matter a lot in R error questions.
+# We keep R operators like %>% and |> as whole tokens, because they matter a lot in R error questions.
 TOKEN_PATTERN = r"(?u)%>%|\|>|[A-Za-z_][A-Za-z0-9_.]*[A-Za-z0-9_]|[A-Za-z]"
 
 
-# I scale every vector to length 1, so cosine similarity becomes a simple dot product later.
+# We scale every vector to length 1, so cosine similarity becomes a simple dot product later.
 def _normalise(m: np.ndarray) -> np.ndarray:
     m = np.asarray(m, dtype=np.float32)
     if m.ndim == 1:
@@ -40,7 +40,7 @@ class TfidfEmbedder:
     def __init__(self, corpus: list[str], max_features: int = 3000):
         from sklearn.feature_extraction.text import TfidfVectorizer
 
-        # I fit on a fixed background corpus, so the same text always gets the same vector.
+        # We fit on a fixed background corpus, so the same text always gets the same vector.
         corpus = [c for c in corpus if c and c.strip()] or ["empty corpus"]
         # Word features catch shared vocabulary; character features catch typos and partial names like
         # 'ggplot' vs 'ggplot2'.
@@ -58,7 +58,7 @@ class TfidfEmbedder:
         self.signature = f"tfidf-{max_features}-{h.hexdigest()[:12]}"
 
     def encode(self, texts: list[str]) -> np.ndarray:
-        # I blend word (60 percent) and character (40 percent) features, then normalise again.
+        # We blend word (60 percent) and character (40 percent) features, then normalise again.
         w = _normalise(self.word.transform(texts).toarray()) * np.sqrt(0.6)
         c = _normalise(self.char.transform(texts).toarray()) * np.sqrt(0.4)
         return _normalise(np.hstack([w, c]))
@@ -83,6 +83,7 @@ OPENAI_EMBED_MODEL = "text-embedding-3-small"
 OPENAI_EMBED_DIM = 1536
 
 
+# Signed-in memory search. We normalise here too, so a dot product is still cosine similarity. Blank text is sent as a space because the API rejects an empty string.
 class OpenAIEmbedder:
     name = "openai"
     signature = f"openai-{OPENAI_EMBED_MODEL}-{OPENAI_EMBED_DIM}"
@@ -104,11 +105,11 @@ class OpenAIEmbedder:
 
 
 # The corpus TF-IDF learns its vocabulary from: real docs, Stack Overflow questions, the v3 lab notes
-# and synthetic event texts. I deliberately leave the R reference notes out: they have their own
+# and synthetic event texts. We deliberately leave the R reference notes out: they have their own
 # word-level index in knowledge.py, and keeping this corpus fixed means adding notes never changes how
 # personal memories are retrieved.
 def background_corpus() -> list[str]:
-    # I import inside the function to avoid a circular import between embeddings, datasets and
+    # We import inside the function to avoid a circular import between embeddings, datasets and
     # synthetic.
     from . import datasets
     from .synthetic import template_texts
@@ -123,13 +124,13 @@ def background_corpus() -> list[str]:
 
 
 @lru_cache(maxsize=2)
-# I cache the embedder so it is fitted once per process. DATA360_EMBEDDER picks which one.
+# We cache the embedder so it is fitted once per process. DATA360_EMBEDDER picks which one.
 def get_embedder(kind: str | None = None):
     kind = (kind or os.environ.get("DATA360_EMBEDDER", "tfidf")).lower()
     if kind == "minilm":
         try:
             return MiniLMEmbedder()
-        # If MiniLM is not installed, I fall back to TF-IDF rather than breaking a live demo.
+        # If MiniLM is not installed, we fall back to TF-IDF rather than breaking a live demo.
         except Exception as exc:  # fall back rather than crash the class demo
             logging.getLogger(__name__).warning("MiniLM unavailable (%s); falling back to TF-IDF", exc)
     return TfidfEmbedder(background_corpus())

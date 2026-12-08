@@ -1,4 +1,11 @@
-"""Usage:  OPENAI_API_KEY=... python scripts/tune_min_similarity.py"""
+"""Pick a similarity floor for memory search.
+
+We score the canonical probes at every threshold from 0.00 to 0.60 and recommend the highest
+one that still finds the expected memories and leaks nothing a probe said must stay hidden.
+Profile facts are left out, because those are added to every prompt anyway.
+
+Usage:  OPENAI_API_KEY=... python scripts/tune_min_similarity.py
+"""
 from __future__ import annotations
 
 import statistics
@@ -21,6 +28,7 @@ from data360.supabase_store import MIN_SIMILARITY  # noqa: E402
 SWEEP = [round(i / 100, 2) for i in range(0, 61)]
 
 
+# The same question is embedded many times across the sweep. We keep the vectors so we pay for each distinct text once.
 class CachedEmbedder:
     def __init__(self, inner):
         self.inner, self.name, self.signature, self.cache = inner, inner.name, inner.signature, {}
@@ -32,6 +40,7 @@ class CachedEmbedder:
         return np.stack([self.cache[t] for t in texts])
 
 
+# A hit means every expected memory was in the prompt. A leak is a memory the probe said must not come back.
 def hit_rate(mm: MemoryManager, probes: list[dict], as_of: str, min_rel: float) -> tuple[float, int]:
     view = mm.with_policy(min_rel=min_rel)
     hits = leaks = 0

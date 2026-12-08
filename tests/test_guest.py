@@ -1,3 +1,8 @@
+"""The guest preview as a visitor sees it.
+
+Messages are limited, nothing typed is saved, and Sam's sample memory is read-only. A quiz can be
+graded on the page without writing an attempt.
+"""
 import sys
 import types
 from pathlib import Path

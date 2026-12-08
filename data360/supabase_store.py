@@ -1,3 +1,8 @@
+"""Memory store backed by Supabase, with the same methods as the SQLite store.
+
+Search goes through the match_memories database function so we do not pull every vector into Python.
+The table's user_id is learner_id everywhere else in the app.
+"""
 from __future__ import annotations
 
 import json
@@ -15,6 +20,7 @@ TEXT_FIELDS = {"session_id", "event_type", "topic", "slot", "supersedes", "super
 SELECT = ",".join(["user_id"] + [c for c in COLUMNS if c != "learner_id"])
 
 
+# Postgres rejects an empty string in a timestamp column, so a blank time becomes NULL.
 def _clean(fields: dict) -> dict:
     return {k: (None if k in TIMESTAMP_FIELDS and not v else v) for k, v in fields.items()}
 
@@ -124,6 +130,7 @@ class SupabaseStore:
         return [{"id": r.get("id"), "at": r.get("at"), "learner_id": r.get("user_id"), "action": r.get("action"),
                  "memory_id": r.get("memory_id"), "detail": r.get("detail")} for r in q.order("id").execute().data]
 
+    # Ranked in the database. We do not download every vector just to find the closest few.
     def search(self, learner_id: str, query_vector: np.ndarray, limit: int = SEARCH_LIMIT,
                min_sim: float = MIN_SIMILARITY) -> list[tuple[Memory, float]]:
         params = {"query_embedding": [float(x) for x in np.asarray(query_vector, dtype=np.float32)],

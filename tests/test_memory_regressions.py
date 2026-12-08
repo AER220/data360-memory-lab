@@ -28,7 +28,7 @@ def clean_env(monkeypatch):
 
 
 def _approve(mm, learner, message):
-    # Here I do what the Approve button does: save the proposed card for this learner.
+    # Here we do what the Approve button does: save the proposed card for this learner.
     cand = propose(message)[0]
     return mm.write(dict(cand, learner_id=learner, session_id="live_test", timestamp=iso(now()), synthetic=True))
 

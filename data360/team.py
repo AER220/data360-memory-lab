@@ -1,3 +1,9 @@
+"""The tutor team: Planner, Explainer, Reviewer.
+
+We only use the team on harder questions, and only when the learner has enough of the daily allowance
+left. The Planner splits the question, the Explainer writes the answer with tools, and the Reviewer
+checks the R and the citations. If the Planner fails we answer on the fast path instead.
+"""
 from __future__ import annotations
 
 import re
@@ -14,6 +20,7 @@ from .memory import Context
 from .prompting import split_prompt
 from .tutor_tools import MAX_TOOL_CALLS
 
+# The team spends two model calls (planner and reviewer) on top of the answer, so we only offer it when four messages are left.
 TEAM_MIN_MESSAGES = 4
 TEAM_CALLS = 2
 NOTES_PER_PART = 2
@@ -90,6 +97,7 @@ class TeamState(TypedDict, total=False):
 CODE_LINE = re.compile(r"<-|%>%|\|>|\w\(|^\s*#")
 
 
+# Fenced code is counted from the inside of the fence. Otherwise a line counts if it looks like R.
 def code_lines(question: str) -> int:
     fenced = CODE_FENCE.findall(question or "")
     if fenced:
@@ -112,6 +120,7 @@ def team_score(question: str) -> int:
     return score
 
 
+# Short notes and greetings stay on the fast path. A question needs two points (several parts, a block of code, a comparison) before the team is worth the extra calls.
 def needs_team(question: str) -> bool:
     q = (question or "").strip()
     if len(q.split()) < 8 or GREETING.match(q):
@@ -123,6 +132,7 @@ def can_use_team(remaining_messages: int) -> bool:
     return remaining_messages >= TEAM_MIN_MESSAGES
 
 
+# Planner and reviewer are already counted, so the explainer's tools only get what is left after them and the answer.
 def team_tool_budget(remaining_messages: int) -> int:
     return max(0, min(MAX_TOOL_CALLS, remaining_messages - 1 - TEAM_CALLS))
 
@@ -152,6 +162,7 @@ def plan_block(plan: Plan) -> str:
     return "\n".join(lines)
 
 
+# Each part of the plan is searched on its own, so a later part is not crowded out by the first.
 def notes_by_part(parts: list[str]) -> list[tuple[str, list[dict]]]:
     return [(part, knowledge.search_notes(part, k=NOTES_PER_PART)) for part in parts]
 
@@ -166,6 +177,7 @@ def part_reference_block(by_part: list[tuple[str, list[dict]]]) -> str:
     return "\n".join(lines)
 
 
+# A part whose notes were found, but none of those ids appear in the answer, is flagged for the developer view.
 def uncited_parts(answer: str, by_part: list[tuple[str, list[dict]]]) -> list[tuple[int, str, list[str]]]:
     cited = {m.group(1) for m in CITATION.finditer(answer or "")}
     out = []
@@ -197,6 +209,7 @@ def _flag_summary(flags: list[tuple[int, str, list[str]]]) -> str:
     return f" Flagged: {items}."
 
 
+# A bracket id we did not retrieve is removed. Ordinary R indexing does not match this pattern, so df[1] stays.
 def remove_unknown_citations(text: str, refs: list[dict]) -> tuple[str, int]:
     known = {r.get("chunk_id") for r in refs}
     removed = 0
@@ -335,6 +348,7 @@ class TeamStream:
         for update in self.graph().stream({}, stream_mode="updates"):
             for node_state in update.values():
                 state.update(node_state or {})
+        # Planning failed: answer the normal way, and do not count the planner call against the daily allowance.
         if state.get("planner_failed"):
             self.extra_calls = 0
             fast = AgentStream(self.question, self.prompt, self.ctx, self.refs, self.memory_on, self.model_name,

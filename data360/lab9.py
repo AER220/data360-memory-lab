@@ -3,7 +3,7 @@
 Everything is read from the files in lab9/ (HANDOUT.md, Lab3.py, Lab9_starter.py, Lab9_solution.py), so the
 page always shows exactly what students get. The working solution runs live at LIVE_APP_URL.
 """
-# I keep the Lab page logic here, not in the page file, so tests can check it without Streamlit.
+# We keep the Lab page logic here, not in the page file, so tests can check it without Streamlit.
 from __future__ import annotations
 
 import difflib
@@ -108,7 +108,7 @@ class Change:
             return "\n".join("+ " + line for line in self.after)
         out = []
         for line in difflib.ndiff(self.before, self.after):
-            # ndiff also emits '? ' hint lines; I drop them to keep the view simple.
+            # ndiff also emits '? ' hint lines; we drop them to keep the view simple.
             if not line.startswith("? "):
                 out.append(line)
         return "\n".join(out)
@@ -122,7 +122,7 @@ class Change:
         return sum(1 for line in self.diff().splitlines() if line.startswith("- "))
 
 
-# I define each part's changes by marker text, not line numbers, so small edits to the starter do not
+# We define each part's changes by marker text, not line numbers, so small edits to the starter do not
 # break the page. Each tuple: title, where it goes, (Lab 3 start, end) or None, (starter start, end), todo.
 _PLAN = {
     "A": [
