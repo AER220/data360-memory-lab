@@ -1,12 +1,67 @@
-# Data360-Memory: long-term memory demo and student lab (Streamlit)
+# Data360-Memory
 
-Data360-Memory is a study companion for an introductory data science course taught in R (IST 387/687). A normal chatbot forgets a learner when the session ends. Data360 keeps approved facts **outside the model**, in a persistent store, and reads them back in later sessions, even after a restart. This project is the complete teaching build: a multi-page Streamlit app, real public reference data, a seeded synthetic learner generator, a memory vs no-memory evaluation, and the Lab 9 page that walks the class through our 40 minute student lab (Lab 9: Chatbot with Long-Term Memory).
+**Long-term memory demo and student lab (Streamlit)**
+
+Data360-Memory is a study companion for an introductory data science course taught in R (IST 387/687). A normal chatbot forgets a learner when the session ends. Data360 keeps approved facts **outside the model**, in a persistent store, and reads them back in later sessions, even after a restart.
+
+This project is the complete teaching build: a multi-page Streamlit app, real public reference data, a seeded synthetic learner generator, a memory vs no-memory evaluation, and the Lab 9 page that walks the class through our 40-minute student lab (Lab 9: Chatbot with Long-Term Memory).
 
 Built for **Building Human-Centered AI Applications**, Syracuse University, advanced topic *Long-Term Memory* (presentation 17 November 2026). Team: Edouard Ransome Agbor, Lulu Rashid Massasi, Cheikh Fall, Isaiah Patterson and Matthew Brown.
 
+## Try the Live App
+
+> [!TIP]
+> **[https://data360-r-tutor.streamlit.app](https://data360-r-tutor.streamlit.app)**
+>
+> Anyone can click **Try it as a guest** to test it immediately. No account is required.
+
 > All learners are fictional. Reference material is real public documentation and public Stack Overflow questions. Use Data360 only where the instructor and the assignment allow AI help.
 
+## Contents
+
+- [Try the Live App](#try-the-live-app)
+- [Screenshots](#screenshots)
+- [Quick start](#quick-start)
+- [What the memory system does](#what-the-memory-system-does)
+- [Pages](#pages)
+- [Reference notes and the Sources block (v4)](#reference-notes-and-the-sources-block-v4)
+- [New users](#new-users)
+- [Results (default TF-IDF embeddings)](#results-default-tf-idf-embeddings)
+- [Student lab (Lab 9)](#student-lab-lab-9)
+- [Data](#data)
+- [Options](#options)
+- [Presentation demo (about 5 minutes)](#presentation-demo-about-5-minutes)
+- [Troubleshooting](#troubleshooting)
+- [Layout](#layout)
+- [Limits](#limits)
+
+## Screenshots
+
+These three screens are the hosted tutor. The sections after them describe the teaching build in this repository.
+
+### Landing and sign-in
+
+![Landing and sign-in screen of Data360 R Tutor, with the Sign in form and a Try it as a guest button](docs/screenshots/01-home.png)
+
+*Landing and sign-in screen with "Try it as a guest".*
+
+### Tutor response
+
+![Live R tutor response showing formatted R code and an expandable Sources panel citing course note N020](docs/screenshots/02-tutor-response.png)
+
+*Live R tutor response showing formatted R code and an expandable cited course note (N020).*
+
+### dplyr quiz
+
+![Interactive 3-question dplyr quiz in Data360 R Tutor, with answer choices and a Check answers button, built by the quiz maker tool](docs/screenshots/03-feature.png)
+
+*Interactive 3-question dplyr quiz built by the quiz maker tool.*
+
+Earlier captures of the local pages are in the same folder: [Overview](docs/screenshots/overview.png), [Chat and Memory](docs/screenshots/chat_and_memory.png), [Memory Timeline](docs/screenshots/memory_timeline.png) and [Evaluation](docs/screenshots/evaluation.png).
+
 ## Quick start
+
+To try the tutor in the browser, use [Try the Live App](#try-the-live-app). To run the teaching build on your own machine, use the steps below.
 
 Python 3.10 to 3.13. No API key, no GPU and no internet are needed after install.
 
@@ -68,7 +123,9 @@ Three memory types are kept per learner: **episodic** (past errors and questions
 
 ## New users
 
-Anyone can make their own user: on **Chat and Memory** pick **+ new learner** in the Learner box and type a nickname (letters, numbers, `_` or `-`). You can chat straight away: the shared R notes are ready and your private memory starts empty. Type the same name later to get your memory back ("Welcome back"). The Learner list shows the demo learners and the users created in your own browser session, not other classmates' users. This is a convenience, not a login: anyone who types your nickname can open your memory, so never type real personal data.
+Anyone can make their own user: on **Chat and Memory** pick **+ new learner** in the Learner box and type a nickname (letters, numbers, `_` or `-`). You can chat straight away: the shared R notes are ready and your private memory starts empty. Type the same name later to get your memory back ("Welcome back"). The Learner list shows the demo learners and the users created in your own browser session, not other classmates' users.
+
+This is a convenience, not a login: anyone who types your nickname can open your memory, so never type real personal data.
 
 ## Results (default TF-IDF embeddings)
 
@@ -88,11 +145,11 @@ Reproduce with `python -m data360.evaluate` and `python -m data360.evaluate --da
 
 ## Student lab (Lab 9)
 
-The lab we run in class is **Lab 9: Chatbot with Long-Term Memory**. Students take their Lab 3 chatbot (streaming, 2-exchange buffer, system prompt first) and add a persistent ChromaDB store like the one from Lab 4, so the bot remembers each user across sessions and never mixes users up. Part A (setup) is already written; students fill in four short functions in Parts B to D, test with the 5-row table in Part E, and submit on Blackboard with two reflection questions. 40 minutes plus a 5 minute walkthrough.
+The lab we run in class is **Lab 9: Chatbot with Long-Term Memory**. Students take their Lab 3 chatbot (streaming, 2-exchange buffer, system prompt first) and add a persistent ChromaDB store like the one from Lab 4, so the bot remembers each user across sessions and never mixes users up. Part A (setup) is already written; students fill in four short functions in Parts B to D, test with the 5-row table in Part E, and submit on Blackboard with two reflection questions. 40 minutes, plus a 5-minute walkthrough.
 
 * Open the **Lab 9: Memory Lab** page to walk through it by clicking. Each part shows the Lab 3 code before and the Lab 9 code after, with changed lines marked.
-* `lab9/`: the handout (`HANDOUT.md`, the same text as `Lab9_handout.pdf` and `.docx`), `Lab9_starter.py`, our `Lab3.py` (the "before" code) and `requirements_lab9.txt`.
-* The reference solution is **not** in this repository, because the app is public. The team keeps it and shares it after the due date.
+* `lab9/`: the handout (`HANDOUT.md`, the same text as `Lab9_handout.pdf` and `.docx`), `Lab9_starter.py`, our `Lab3.py` (the "before" code), `Lab9_solution.py`, `LAB9_TEST_GUIDE.md` and `requirements_lab9.txt`.
+* `Lab9_solution.py` is the working reference solution. `LAB9_TEST_GUIDE.md` shows how to test long-term memory on the class lab app: [https://aer220-ist688-lab.streamlit.app/](https://aer220-ist688-lab.streamlit.app/) (Lab 9 opens first).
 * The earlier Data360 memory lab (`lab/` in versions 1 to 4) is retired; it is still in the Git history.
 
 ## Data
@@ -171,11 +228,11 @@ pages/                     Overview, Data Explorer, Chat and Memory, Memory Time
 data360/                   memory system: store, memory, embeddings, knowledge, sources, extract, prompting, answer, synthetic, evaluate
 data/real/                 cached real data + manifest.json
 data/synthetic/            course set + generated learners and probes
-lab9/                      HANDOUT.md, Lab9_handout.pdf/.docx, Lab9_starter.py, Lab3.py, requirements_lab9.txt
+lab9/                      handout, starter, solution, Lab3.py, test guide, requirements_lab9.txt
 scripts/                   fetch_real_data.py, verify_reference_notes.py, make_starter.py
 tests/                     pytest: data, memory operations, evaluation, reference notes, Lab 9 page, Streamlit pages
 DATA_SOURCES.md            sources and licences
-docs/screenshots/          what each page looks like
+docs/screenshots/          live tutor screenshots and earlier page captures
 ```
 
 ## Limits
