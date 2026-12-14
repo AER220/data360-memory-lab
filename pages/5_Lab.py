@@ -40,7 +40,7 @@ d6.download_button("Download the live test guide", lab9.TEST_GUIDE.read_bytes(),
                    mime="text/markdown", width="stretch")
 
 # ---------- the stepper ----------
-# The current step lives in my own session key ("lab_step"), so it survives reruns and page changes.
+# The current step lives in our own session key ("lab_step"), so it survives reruns and page changes.
 # The radio row and the Back / Next buttons both move it.
 ss = st.session_state
 labels = [f"{label} ({mins} min)" if mins else label for _, label, _, mins in lab9.STEPS]
@@ -72,7 +72,7 @@ st.markdown(body)
 if key in lab9.CHECKPOINTS:
     st.success(f"**What you should see:** {lab9.CHECKPOINTS[key]}")
 
-# On the first step I add the overview of the parts and timings, matching the handout.
+# On the first step we add the overview of the parts and timings, matching the handout.
 if key == "goal":
     st.markdown("#### The plan for the 40 minutes")
     st.table([{"Part": label, "Minutes": mins or "", "What you do": what} for (_, label, _, mins), what in zip(

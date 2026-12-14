@@ -1,3 +1,8 @@
+"""Setup page, About and privacy, and a few production checks.
+
+About is readable before sign-in. The developer view stays hidden unless the email is listed. We
+also check the app code does not print, so a key cannot leak into the logs.
+"""
 import re
 import sys
 import tomllib

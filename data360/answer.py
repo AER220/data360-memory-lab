@@ -10,7 +10,7 @@ Providers
 Keys come from environment variables, a local .env file, or Streamlit secrets (see config.py).
 If an API call fails, the reply falls back to the offline template with a warning; it never crashes.
 """
-# Here I turn the finished prompt into a reply, with OpenAI, Anthropic, Ollama or the offline
+# Here we turn the finished prompt into a reply, with OpenAI, Anthropic, Ollama or the offline
 # template.
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ LABELS = {OFFLINE: "Offline template", OPENAI: "OpenAI", ANTHROPIC: "Anthropic",
 # sidebar's model box (both cost more). A bigger model cannot fix a prompt that lacks the memory, so
 # the memory fixes come first; the model choice only changes answer quality.
 DEFAULT_MODELS = {OPENAI: "gpt-6-luna", ANTHROPIC: "claude-haiku-5-5", OLLAMA: "llama3.2"}
-# Stronger (and pricier) models I suggest in the sidebar help, verified on the providers' model pages.
+# Stronger (and pricier) models we suggest in the sidebar help, verified on the providers' model pages.
 STRONGER_MODELS = {OPENAI: "gpt-6.1-sol", ANTHROPIC: "claude-sonnet-5-5"}
 KEY_NAMES = {OPENAI: "OPENAI_API_KEY", ANTHROPIC: "ANTHROPIC_API_KEY"}
 # Shown in the UI to make clear that switching models never changes memory.
@@ -58,7 +58,7 @@ MEMORY_NOTE = ("Memory store, retrieval and the prompt are identical for every p
 
 # ---------- provider selection ----------
 
-# Here I list only providers that can actually work: offline always, cloud providers only when their
+# Here we list only providers that can actually work: offline always, cloud providers only when their
 # key exists.
 def available_providers() -> list[str]:
     """Offline is always available; cloud providers only when their key is present."""
@@ -116,12 +116,12 @@ def describe(p: str, model: str = "") -> str:
 # ---------- calls ----------
 
 # Every provider gets the same two parts: the system text (rules) and the user text (memory status,
-# preferences, profile, retrieved memory, references, question). I split them with split_prompt(), so
+# preferences, profile, retrieved memory, references, question). We split them with split_prompt(), so
 # OpenAI, Anthropic and Ollama receive identical content, each through its own proper system channel.
 # Before this fix everything was pasted into one user message starting with "SYSTEM:", which a model
 # can treat as untrusted user text, and that made answers inconsistent between providers.
 
-# I import each SDK only when it is used, so the offline app still runs if a package is missing.
+# We import each SDK only when it is used, so the offline app still runs if a package is missing.
 def _openai_request(prompt: str, model: str, timeout: int):
     from openai import OpenAI
 
@@ -130,7 +130,7 @@ def _openai_request(prompt: str, model: str, timeout: int):
     messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
     kwargs = {"model": model, "messages": messages}
     # Older GPT models accept temperature 0, which makes the same question give the same answer.
-    # Newer reasoning models (gpt-5, gpt-6 and o-series) reject a custom temperature; for them I ask
+    # Newer reasoning models (gpt-5, gpt-6 and o-series) reject a custom temperature; for them we ask
     # for a low reasoning effort, which keeps replies fast and cheap but still follows the
     # preferences carefully.
     if model.startswith(("gpt-4", "gpt-3.5")):
@@ -178,7 +178,7 @@ def _stream_anthropic(prompt: str, model: str, timeout: int):
 def _call_anthropic(prompt: str, model: str, timeout: int) -> str:
     client, kwargs = _anthropic_request(prompt, model, timeout)
     resp = client.messages.create(**kwargs)
-    # Newer Claude models can return thinking blocks before the answer, so I keep only the text
+    # Newer Claude models can return thinking blocks before the answer, so we keep only the text
     # blocks.
     return "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", "") == "text").strip()
 
@@ -215,7 +215,7 @@ def llm_complete(prompt: str, p: str | None = None, model: str | None = None, ti
     return text
 
 
-# Builds a short, friendly error message. I never include the raw SDK message because it can contain
+# Builds a short, friendly error message. We never include the raw SDK message because it can contain
 # part of the key.
 def _safe_error(exc: Exception) -> str:
     """Short, key-free description of a failed call."""
@@ -318,7 +318,7 @@ class Reply:
     def label(self) -> str:
         return describe(self.provider, self.model)
 
-    # What the learner sees: the answer, then the Sources block (ids, titles, verified links). I keep
+    # What the learner sees: the answer, then the Sources block (ids, titles, verified links). We keep
     # it separate from .text so the raw model output can still be inspected and tested.
     @property
     def full_text(self) -> str:
@@ -349,10 +349,12 @@ def reply(question: str, prompt: str, ctx: Context | None, references: list[dict
         return Reply(template_reply(question, ctx, references, memory_on), OFFLINE, "", p, warning, references=refs)
 
 
+# The offline template is not a live stream. We yield it a word at a time so the page still types the answer out.
 def _chunks(text: str):
     yield from re.findall(r"\S+\s*|\s+", text)
 
 
+# Streams one reply. A failure before any text falls back to the template. A failure halfway keeps the partial text and sets a warning.
 class ReplyStream:
     def __init__(self, question: str, prompt: str, ctx: Context | None, references: list[dict], memory_on: bool,
                  provider_name: str | None = None, model: str | None = None, timeout: int = 60):

@@ -1,3 +1,8 @@
+"""My memory.
+
+Current memories are grouped so a learner can read, edit or delete each one. An edit keeps history.
+The developer view, only for emails we list, shows the last prompt and what was retrieved.
+"""
 import pandas as pd
 import streamlit as st
 
@@ -42,6 +47,7 @@ for mtype, label in GROUPS:
             c1, c2, c3 = st.columns([8, 1, 1], vertical_alignment="center")
             c1.markdown(m.text)
             c1.caption(parse(m.created_at).strftime("%b %d, %Y"))
+            # An edit keeps history: the store closes this version and writes a new current one.
             with c2.popover("✎", key=f"edit_{mid}", help="Edit"):
                 new_text = st.text_area("Edit memory", m.text, key=f"text_{mid}")
                 if st.button("Save", key=f"save_{mid}", type="primary"):
@@ -65,6 +71,7 @@ for mtype, label in GROUPS:
                     ss.pop("_confirm_mem_delete", None)
                     st.rerun()
 
+# Hidden unless this email is listed. Useful in a demo, and not part of the learner's own page.
 if is_developer():
     with st.expander("Developer view"):
         last = ss.get("last", {}).get(uid)

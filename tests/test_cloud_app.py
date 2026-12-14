@@ -1,3 +1,8 @@
+"""The signed-in product, end to end, with a fake Supabase and a scripted model.
+
+We walk chat, memory, progress, settings, the daily limit, quizzes and the tutor team the way a
+learner would, and we check the academic lab stays hidden on the public app.
+"""
 import json
 import re
 import sys
@@ -20,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHAT, MEMORY, PROGRESS, SETTINGS = "product/chat.py", "product/memory.py", "product/progress.py", "product/settings.py"
 
 
+# Row checks on, and the memory writer runs immediately so the test can see what was saved.
 @pytest.fixture()
 def db(monkeypatch, tmp_path):
     fake = FakeSupabase(rls=True)
@@ -34,12 +40,14 @@ def db(monkeypatch, tmp_path):
     return fake
 
 
+# The page expects a Future. We run the job now and store the result, so there is no background thread in the test.
 def _run_now(fn, *args):
     future = Future()
     future.set_result(fn(*args))
     return future
 
 
+# The stand-in memory model adds a preference, or updates one if a memory is already listed. One action includes a password, so we can check it is not saved.
 def _fake_openai(calls):
     def create(**kw):
         calls.append(kw)

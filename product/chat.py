@@ -1,3 +1,8 @@
+"""The signed-in chat.
+
+One question can be answered by the tutor team, by the tool-using agent, or by a plain model call.
+Memory is written afterwards, in the background, so the answer appears first.
+"""
 import streamlit as st
 
 from data360 import agent, cloud, knowledge, media, memory_writer, quiz, team
@@ -20,6 +25,7 @@ ss.setdefault("memory_jobs", {})
 provider = default_provider()
 
 
+# Progress and the welcome cards ask for a quiz. We open a new chat for it and count it as one message.
 def _start_quiz(topic: str) -> None:
     if not agent.tools_available(provider):
         st.warning("Quizzes need the tutor's AI service, which isn't set up yet.")
@@ -58,6 +64,7 @@ if provider == OFFLINE:
     st.warning(NOT_CONFIGURED)
 
 
+# Memory is written after the answer is on screen. This fragment looks once a second and refreshes when the job finishes.
 @st.fragment(run_every=1.0)
 def _memory_watch(message: dict) -> None:
     job = ss["memory_jobs"].get(message["id"])
@@ -105,6 +112,7 @@ for i, msg in enumerate(messages):
                     st.rerun()
 
 
+# Transcription is a counted message, because the recording already went to the model. The text lands in the box so it can be edited before sending.
 def _voice(audio, typed: str, had_image: bool) -> None:
     if not agent.tools_available(provider):
         st.warning("Voice questions need the tutor's AI service, which isn't set up yet.")
@@ -129,6 +137,7 @@ def _voice(audio, typed: str, had_image: bool) -> None:
     st.rerun()
 
 
+# Reading an image is its own model call, so we ask for two messages left: one to read, one to answer.
 def _read_attachment(files: list, question: str, remaining: int) -> dict | None:
     if len(files) > 1:
         st.warning("Please attach one image per message.")
@@ -192,6 +201,7 @@ if question:
         history = [dict(m, content=media.history_text(m)) for m in messages]
         turn = prepare_turn(mm, uid, question, history, memory_on, use_refs=True, learner_label="me", tutor=True,
                             attachment=attachment, search_text=media.image_search_text(image_info))
+        # The team is for harder questions, and only when enough of the daily allowance is left. Otherwise one model answers, with tools if we can afford them.
         budget = agent.tool_budget(remaining - image_cost)
         use_team = agent.tools_available(provider) and team.can_use_team(remaining - image_cost) and (
             force_team or team.needs_team(f"{question}\n{(image_info or {}).get('text', '')}"))
@@ -231,6 +241,7 @@ if question:
         reply_msg["id"] = cloud.add_message(client, uid, chat["id"], "assistant", text,
                                             {k: v for k, v in reply_msg.items() if k not in ("role", "content")})
         cloud.touch_chat(client, chat["id"])
+        # The answer, each tool call, the planner and reviewer, and an image reading each count towards the daily 50.
         cloud.record_usage(client, 1 + len(tool_log) + getattr(stream, "extra_calls", 0) + image_cost)
         if not force_team:
             messages.append({"id": user_id_msg, "role": "user", "content": question, "image": image_info})

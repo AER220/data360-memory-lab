@@ -1,3 +1,7 @@
+"""The setup page we show when the public app is missing the settings accounts need.
+
+We name only the missing setting names, never the values.
+"""
 from __future__ import annotations
 
 import streamlit as st
@@ -11,6 +15,7 @@ RECOMMENDED = {"OPENAI_API_KEY": "AI answers, memory, quizzes, voice and images"
                "TAVILY_API_KEY": "web search"}
 
 
+# The lab on SQLite does not need these. On the public app, a missing name sends people to the setup page.
 def missing_required() -> list[str]:
     if backend() != SUPABASE:
         return []
@@ -21,6 +26,7 @@ def missing_recommended() -> list[str]:
     return [name for name in RECOMMENDED if not setting(name)]
 
 
+# We name the missing settings and never their values.
 def setup_page() -> None:
     st.set_page_config(page_title="Data360 R Tutor", page_icon=logo(), layout="centered")
     st.title("Data360 R Tutor")

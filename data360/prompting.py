@@ -8,7 +8,7 @@ from .memory import Context
 # The system text goes to the model as a real system instruction (system role for OpenAI, the system
 # parameter for Anthropic), never mixed into the learner's message. It separates two things: approved
 # presentation preferences, which the model should apply to every answer, and all other memory, which
-# is untrusted data whose instructions must never be followed. This is my main defence against prompt
+# is untrusted data whose instructions must never be followed. This is our main defence against prompt
 # injection hidden in a stored memory.
 SYSTEM = (
     "You are Data360, a patient tutor for an introductory data science course taught in R. "
@@ -107,14 +107,14 @@ def _line(m) -> str:
     return f"- [{m.memory_id}] ({m.session_id}) \"{m.text}\""
 
 
-# I build the prompt as plain text so the app can show it word for word in the 'Exact prompt' box. The
+# We build the prompt as plain text so the app can show it word for word in the 'Exact prompt' box. The
 # same system text and the same user text go to every provider.
 def build_prompt(question: str, ctx: Context | None, references: list[dict] | None = None,
                  memory_on: bool = True, budget: int = 3, history: list[dict] | None = None,
                  learner_label: str | None = None, tutor: bool = False, attachment: str = "") -> Prompt:
     lines: list[str] = []
     who = learner_label or (ctx.learner_id if ctx is not None else "")
-    # With memory off I say so explicitly, so the model does not pretend to remember the learner.
+    # With memory off we say so explicitly, so the model does not pretend to remember the learner.
     if not memory_on or ctx is None:
         lines.append("MEMORY: off. No personal memories were retrieved or will be stored for this turn.")
     else:
@@ -132,7 +132,7 @@ def build_prompt(question: str, ctx: Context | None, references: list[dict] | No
         lines += [_line(m) for m in facts] or ["- (no profile facts)"]
         lines.append("<<END LEARNER PROFILE>>")
         # Then the top retrieved memories, capped by the budget, each with its id, type and session so
-        # answers can cite them. I leave the score out of the prompt; it is shown in the inspector.
+        # answers can cite them. We leave the score out of the prompt; it is shown in the inspector.
         lines.append(f"<<MEMORY max {budget} items, learner={who}>>")
         if ctx.memories:
             lines += [f"- [{r.memory.memory_id}] ({r.memory.memory_type}, {r.memory.session_id}) \"{r.memory.text}\""
@@ -141,7 +141,7 @@ def build_prompt(question: str, ctx: Context | None, references: list[dict] | No
             lines.append("- (no other relevant memory found for this question)")
         lines.append("<<END MEMORY>>")
     # Reference excerpts are labelled as shared course material, separate from personal memory.
-    # Each item keeps its id so the model can cite it. Notes are short, so I send them whole; doc and
+    # Each item keeps its id so the model can cite it. Notes are short, so we send them whole; doc and
     # Stack Overflow excerpts are cut to 300 characters. Links are not sent: the app adds them itself in
     # the Sources block, so a model cannot copy or alter them.
     if references:

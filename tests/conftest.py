@@ -1,4 +1,4 @@
-# Shared test setup. I make sure no test can ever call a real paid API.
+# Shared test setup. We make sure no test can ever call a real paid API.
 import os
 import sys
 from pathlib import Path
@@ -47,6 +47,7 @@ def mm(request, tmp_path):
     m.store.close()
 
 
+# The deployed app hides error details. Tests need the full message to see what broke.
 @pytest.fixture(autouse=True)
 def full_error_details_in_tests():
     from streamlit import config as st_config
@@ -65,6 +66,7 @@ def no_real_secrets_file(monkeypatch, tmp_path):
     config._secrets_cache.clear()
 
 
+# If a test forgets to fake a client, these stand-ins raise instead of calling a real API.
 @pytest.fixture(autouse=True)
 def no_network_llm_tools(monkeypatch):
     def blocked(*args, **kwargs):

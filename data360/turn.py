@@ -1,3 +1,7 @@
+"""Shared setup for one tutor turn: load memory, search the notes, build the prompt.
+
+Chat, the guest preview and the lab all call this, so a question is prepared the same way everywhere.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -18,6 +22,7 @@ class Turn:
 def prepare_turn(mm: MemoryManager, learner: str, question: str, history: list[dict] | None, memory_on: bool,
                  use_refs: bool = True, learner_label: str | None = None, tutor: bool = False,
                  attachment: str = "", search_text: str = "", touch: bool = True) -> Turn:
+    # If memory cannot be read we still answer, and the page says so. search_text lets an image reading join the note search. touch=False is for a preview that must not refresh recency.
     memory_error = False
     try:
         ctx = mm.context(learner, question, touch=touch) if memory_on else None

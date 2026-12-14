@@ -1,3 +1,8 @@
+"""Settings.
+
+The display name is for the greeting only. Memory on or off is stored on the profile so it survives
+a new browser. Deletes ask for a second click.
+"""
 import streamlit as st
 
 from data360 import cloud
@@ -16,6 +21,7 @@ def _memory_changed():
     cloud.set_memory_enabled(client, user["id"], ss["memory_on"])
 
 
+# Saved for the greeting only. The name is not sent to the model.
 def _name_changed():
     ss["display_name"] = cloud.set_display_name(client, user["id"], ss["_settings_name"])
 
@@ -56,6 +62,7 @@ if p1.button("Delete all my data", width="stretch"):
 if p2.button("Delete my account", width="stretch"):
     ss["_confirm_privacy"] = "account"
 confirm = ss.get("_confirm_privacy")
+# Deleting is two steps, so a mis-click on the first button does not wipe the account.
 if confirm == "data":
     st.warning("This deletes all your chats, messages, memories, memory log and quiz attempts. "
                "Your account stays. This cannot be undone.")

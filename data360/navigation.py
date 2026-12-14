@@ -1,3 +1,8 @@
+"""Which set of pages to show.
+
+SQLite (the academic lab) shows the lab pages. A signed-in learner gets the product. A guest gets
+chat only. If the public app has no Supabase settings we show Setup instead of Sign in.
+"""
 from __future__ import annotations
 
 from .auth import SUPABASE, backend, current_user, in_guest_mode
@@ -26,6 +31,7 @@ ACADEMIC_PAGES = [
 ]
 
 
+# SQLite is the academic lab. A signed-in person gets the product, a guest gets chat only, and a public app with no settings gets Setup instead of a sign-in form that cannot work.
 def nav_mode() -> str:
     from .health import missing_required
 

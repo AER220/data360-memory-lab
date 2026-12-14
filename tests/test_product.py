@@ -1,3 +1,7 @@
+"""Small product helpers: page lists, chat groups, source chips and the logo.
+
+Signed-in users get only the product pages. Chips escape their text and only link to http addresses.
+"""
 from datetime import datetime, timezone
 
 from data360.navigation import ACADEMIC, PRODUCT, page_specs

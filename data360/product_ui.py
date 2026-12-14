@@ -1,3 +1,7 @@
+"""Shared pieces of the product screens: sidebar, welcome cards, sources, quizzes and read-aloud.
+
+The lab pages do not import this. It is the ChatGPT-style shell around the same tutor.
+"""
 from __future__ import annotations
 
 import html
@@ -47,6 +51,7 @@ NOT_CONFIGURED = "The tutor's AI service isn't set up yet, so answers come from 
 
 
 
+# The prompt, the tool log and the cookie status are for us. Only emails listed in settings see them.
 def is_developer() -> bool:
     user = current_user()
     allowed = {e.strip().lower() for e in setting("DATA360_DEVELOPER_EMAILS").split(",") if e.strip()}
@@ -73,6 +78,7 @@ def source_list(answer_text: str, references: list[dict]) -> list[dict]:
              "kind": r.get("kind", ""), "cited": r.get("chunk_id") in cited} for r in references]
 
 
+# Labels are escaped. A link is added only for http(s), so a note cannot smuggle another kind of URL.
 def _chip(s: dict) -> str:
     label = html.escape(f"{s.get('id', '')} · {(s.get('title') or '')[:48]}")
     url = s.get("url") or ""
@@ -102,6 +108,7 @@ def render_web(web: list[dict] | None) -> None:
                 unsafe_allow_html=True)
 
 
+# "General knowledge" means the answer cited no course note and did not come from the web.
 def label_tags(message: dict, general_label: bool = True) -> list[tuple[str, str]]:
     tags = []
     sources = message.get("sources")
@@ -143,6 +150,7 @@ def render_sources(sources: list[dict] | None, key: str, general_label: bool = T
             st.markdown(_chips(others), unsafe_allow_html=True)
 
 
+# Guests pass save=False: we grade the quiz on the page and do not write an attempt.
 def render_quiz(message: dict, chat_id: str | None, save: bool = True) -> None:
     data, mid = message.get("quiz"), message.get("id", "new")
     if not data:
@@ -196,6 +204,7 @@ def render_team(team: dict | None) -> None:
             st.markdown(f"**{step['role']}** ({step['seconds']} s) — {step['summary']}")
 
 
+# Read-aloud skips fenced code and citation ids, and it stops at 4000 characters so a long answer does not talk forever.
 def speech_text(markdown_text: str) -> str:
     text = re.sub(r"```.*?```", " (code example shown on screen) ", markdown_text or "", flags=re.S)
     text = re.sub(r"\s?\[(N\d{2,4}|so\d+|[A-Za-z0-9_]+#\d+)\]", "", text)
@@ -242,6 +251,7 @@ def greeting(name: str | None = None) -> str:
     return f"Hi {name}! What shall we learn in R today?" if name else GREETING
 
 
+# "Fix my R error" does not send immediately. We put a starter phrase in the box so the learner can paste the error first.
 def render_welcome(name: str | None = None) -> str | None:
     st.markdown('<div class="d360-welcome"></div>', unsafe_allow_html=True)
     if LOGO.endswith(".png"):
@@ -297,6 +307,7 @@ def _go_to_chat(active: str) -> None:
     st.switch_page(CHAT_PAGE)
 
 
+# Chats first, grouped by day. Account links sit in a menu at the bottom of the sidebar.
 def product_sidebar(active: str) -> None:
     ss, user, client = st.session_state, current_user(), get_client()
     ss.setdefault("cloud_chat", {"id": None, "messages": []})

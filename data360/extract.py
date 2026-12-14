@@ -8,17 +8,17 @@ from __future__ import annotations
 
 import re
 
-# Word lists for the rules below. I used rules instead of an LLM so memory proposals are predictable,
+# Word lists for the rules below. We used rules instead of an LLM so memory proposals are predictable,
 # free and testable.
 ENV_WORDS = r"(rstudio|posit cloud|posit|vs ?code|jupyter|positron|windows|mac|macbook|chromebook|linux)"
 SMALL_TALK = r"\b(weather|raining|coffee|lunch|football|soup|recipe|wi-?fi|bookstore|weekend|hello|hi there|thanks?)\b"
 # Words about how an answer is presented. Together with "I prefer/want/need" they mark a style
-# preference, and I accept typos such as "prefere" because learners type fast.
+# preference, and we accept typos such as "prefere" because learners type fast.
 PRESENTATION = r"\b(short|shorter|brief|concise|detailed|long|longer|simple|step[- ]by[- ]step|comments?|bullets?|examples?|answers?|responses?|replies|explanations?)\b"
 R_WORDS = r"(\br\b|dplyr|ggplot|tidyr|readr|%>%|\|>|lm\(|data ?frame|tibble|function|vector|factor|csv|json|plot|mean|na\.rm|package|library|pipe|error|warning|regression|penguins)"
 
 
-# I propose at most one memory per message. Nothing is saved here: the learner must approve the card
+# We propose at most one memory per message. Nothing is saved here: the learner must approve the card
 # in the app first.
 def propose(message: str) -> list[dict]:
     """Return 0 or 1 candidate memory dicts (memory_type, event_type, topic, slot, importance, text)."""

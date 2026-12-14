@@ -1,3 +1,8 @@
+"""Quiz generation and grading, with a scripted model.
+
+A question of the wrong shape is dropped. A source id is kept only when we sent that note. Grading
+writes one row per question.
+"""
 import pytest
 
 from data360 import quiz

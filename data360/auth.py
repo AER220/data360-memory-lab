@@ -1,3 +1,9 @@
+"""Sign-in, guest preview and the account screen.
+
+The public app uses Supabase Auth with the anon key. The academic lab stays on SQLite and never
+shows this screen. A guest can try the tutor for half an hour without an account, and nothing
+they type is written to Supabase.
+"""
 from __future__ import annotations
 
 import time
@@ -15,14 +21,17 @@ REFRESH_MARGIN_SECONDS = 60
 KEEP_HELP = "Stay signed in on this browser for up to 7 days. Leave this unticked on shared or lab computers."
 
 
+# "supabase" in settings means the public product. Anything else, including a blank setting, is the academic lab on SQLite.
 def backend() -> str:
     return SUPABASE if setting("DATA360_BACKEND").lower() == SUPABASE else SQLITE
 
 
+# Accounts need the project URL and the anon key. We do not look for any other key.
 def is_configured() -> bool:
     return bool(setting("SUPABASE_URL") and setting("SUPABASE_ANON_KEY"))
 
 
+# The SDK would refresh tokens on its own. We turn that off and refresh in ensure_fresh, so the cookie stays in step.
 def _create_client():
     from supabase import create_client
 
@@ -34,6 +43,7 @@ def _create_client():
                          options=SyncClientOptions(auto_refresh_token=False))
 
 
+# One client per browser session. Building a new one on every rerun would drop the session it is holding.
 def get_client():
     ss = st.session_state
     if ss.get("sb_client") is None:
@@ -55,6 +65,7 @@ def leave_guest() -> None:
         st.session_state.pop(key, None)
 
 
+# Half an hour with no rerun ends the preview, so a shared lab machine does not stay in guest mode overnight.
 def in_guest_mode() -> bool:
     ss = st.session_state
     if not ss.get("guest_mode"):
@@ -71,6 +82,7 @@ def needs_sign_in() -> bool:
     return backend() == SUPABASE and not in_guest_mode() and current_user() is None
 
 
+# Auth errors from Supabase carry a message we can show. Other failures stay generic.
 def _error(exc: Exception) -> str:
     message = getattr(exc, "message", "")
     if message and type(exc).__name__.startswith("Auth"):
@@ -78,6 +90,7 @@ def _error(exc: Exception) -> str:
     return "Could not reach the sign-in service. Please try again."
 
 
+# We keep the id and email for the app, and the refresh token when they ticked keep me signed in.
 def _remember(resp, keep: bool = False) -> bool:
     user, session = getattr(resp, "user", None), getattr(resp, "session", None)
     if user is None or session is None:
@@ -113,6 +126,7 @@ def sign_up(email: str, password: str, keep: bool = False) -> tuple[bool, str]:
     return True, CONFIRM_EMAIL
 
 
+# Once per Streamlit session we try the cookie. A token the server rejects is cleared so we do not keep sending it.
 def restore_session() -> None:
     ss = st.session_state
     if ss.get("_restore_tried"):
@@ -132,6 +146,7 @@ def restore_session() -> None:
         session_cookie.want_no_cookie()
 
 
+# Inside a minute of expiry we refresh. If the refresh token rotated, we ask for the cookie to be written again.
 def ensure_fresh() -> None:
     ss = st.session_state
     client = ss.get("sb_client")
@@ -151,12 +166,14 @@ def ensure_fresh() -> None:
             session_cookie.want_cookie(token)
 
 
+# Forget the previous person's chats, memory and jobs before another account can see them.
 def reset_user_state() -> None:
     for key in ("sb_manager", "cloud_chat", "pending", "last", "session_ids", "memory_on", "_profile_loaded",
                 "_confirm_privacy", "_confirm_chat_delete", "memory_jobs"):
         st.session_state.pop(key, None)
 
 
+# We still clear our side if the auth call fails, so a network error cannot leave someone stuck as signed in.
 def sign_out() -> None:
     client = st.session_state.get("sb_client")
     try:
@@ -170,6 +187,7 @@ def sign_out() -> None:
     session_cookie.want_no_cookie()
 
 
+# Public welcome screen: sign in, create an account, or look around as a guest.
 def account_page() -> None:
     from .paths import LOGO_FILE
     from .theme import inject_css

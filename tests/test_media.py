@@ -1,3 +1,8 @@
+"""Images, voice limits, and the hiding of personal details.
+
+We check that a photo is shrunk and loses its EXIF, that a long recording is refused, and that
+emails and keys in a reading are replaced before they can reach the tutor.
+"""
 import io
 import wave
 from types import SimpleNamespace

@@ -1,3 +1,9 @@
+"""Keep-me-signed-in cookie.
+
+On the server we set an HttpOnly cookie through our routes. If that has not finished within ten
+seconds we fall back to a script cookie, so a demo still keeps the session. We only accept tokens
+that match a tight pattern.
+"""
 from __future__ import annotations
 
 import json
@@ -13,6 +19,7 @@ TOKEN = re.compile(r"^[A-Za-z0-9._~-]{8,2048}$")
 FALLBACK_AFTER_SECONDS = 10
 
 
+# server.py sets this. Without it (a plain streamlit run) we fall back to a script cookie.
 def server_mode() -> bool:
     return os.environ.get("DATA360_SERVER_ROUTES", "") == "1"
 
@@ -36,6 +43,7 @@ def want_no_cookie() -> None:
     st.session_state["_cookie_updated_at"] = time.time()
 
 
+# Only tokens that match our pattern are written, so a bad value cannot become script on the page.
 def cookie_script(op: str, token: str = "") -> str:
     if op == "set" and TOKEN.match(token):
         cookie = f"{COOKIE_NAME}={token}; Max-Age={MAX_AGE}; Path=/; Secure; SameSite=Strict"
@@ -62,6 +70,7 @@ def _emit(html: str) -> None:
     components.html(html, height=0)
 
 
+# We ask the route to set an HttpOnly cookie. If that has not happened within ten seconds, we write a script cookie so a demo still stays signed in.
 def _sync_server(state: tuple[str, str]) -> None:
     from . import cookie_routes
 
@@ -96,6 +105,7 @@ def sync() -> None:
         _emit(cookie_script(*state))
 
 
+# Times and yes/no only. The token itself never appears here.
 def diagnostics() -> dict:
     ss = st.session_state
     updated, server_at = ss.get("_cookie_updated_at"), ss.get("_cookie_server_at")

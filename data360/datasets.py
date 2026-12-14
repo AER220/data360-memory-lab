@@ -12,7 +12,7 @@ import pandas as pd
 from .paths import REAL, SYNTH
 
 
-# My data files are JSON Lines: one record per line. A missing file returns an empty list instead of
+# Our data files are JSON Lines: one record per line. A missing file returns an empty list instead of
 # crashing the app.
 def _jsonl(path: Path) -> list[dict]:
     if not path.exists():
@@ -22,7 +22,7 @@ def _jsonl(path: Path) -> list[dict]:
 
 
 @lru_cache(maxsize=1)
-# I cache the read-only reference files, so they are loaded from disk once per process, not on every
+# We cache the read-only reference files, so they are loaded from disk once per process, not on every
 # click.
 def reference_docs() -> tuple[dict, ...]:
     """Chunks of real R documentation pages (tidyverse, base R, jsonlite, palmerpenguins)."""
@@ -38,7 +38,7 @@ def stackoverflow_questions() -> tuple[dict, ...]:
 
 
 @lru_cache(maxsize=1)
-# My R reference notes: short notes we wrote in our own words, one per R topic in the IST 387/687
+# Our R reference notes: short notes we wrote in our own words, one per R topic in the IST 387/687
 # syllabus, each linked to an official documentation page that a script fetched and checked.
 def r_notes() -> tuple[dict, ...]:
     """R reference notes (shared knowledge for every user), each with a verified source_url."""
@@ -47,7 +47,7 @@ def r_notes() -> tuple[dict, ...]:
 
 @lru_cache(maxsize=1)
 # The 8 short lab notes from v3. Since v4 they are no longer searched or cited (the R reference notes
-# replace them). I keep them only because they are part of the fixed text the memory embedder learns
+# replace them). We keep them only because they are part of the fixed text the memory embedder learns
 # its vocabulary from, so personal memory retrieval and the evaluation numbers stay exactly as in v3.
 def lab_notes() -> tuple[dict, ...]:
     """v3 lab notes, used only in the embedder's background corpus (not searched, not cited)."""

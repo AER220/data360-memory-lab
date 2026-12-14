@@ -1,3 +1,9 @@
+"""Numbers behind the Progress page.
+
+Topics are tidied so "filters" and "filter" count as one. A topic is weak only after three answers
+and under 70 percent. Practise next prefers weak topics, then repeated mistakes, then topics
+studied but not quizzed, and it stops at three.
+"""
 from __future__ import annotations
 
 import re
@@ -16,6 +22,7 @@ IGNORED_TOPICS = {"", "general"}
 PREFERENCE_SLOTS = ("style", "pace", "accessibility")
 
 
+# Lower case, and a simple trailing plural is trimmed, so "filters" and "filter" land in the same bucket. A word ending in ss, such as "class", is left as it is.
 def normalise_topic(topic: str | None) -> str:
     words = re.sub(r"[^\w\s+#.:-]", " ", (topic or "").lower()).split()
     if words and len(words[-1]) > 3 and words[-1].endswith("s") and not words[-1].endswith("ss"):
@@ -46,6 +53,7 @@ def quiz_summary(rows: list[dict]) -> dict:
     return {"answered": answered, "correct": correct, "percent": _percent(correct, answered)}
 
 
+# A new quiz session starts when the chat changes, the topic changes, or two minutes pass with no answer.
 def sessions(rows: list[dict]) -> list[dict]:
     out, last = [], None
     for r in sorted(rows, key=lambda r: parse(r["created_at"])):
@@ -63,6 +71,7 @@ def sessions(rows: list[dict]) -> list[dict]:
     return out
 
 
+# Up to ten quizzes are plotted one by one. After that we switch to days over the last month, or the chart becomes a comb.
 def trend(rows: list[dict]) -> tuple[str, list[dict]]:
     sess = sessions(rows)
     if len(sess) <= SESSION_POINTS_MAX:
@@ -143,6 +152,7 @@ def profile_card(memories: list) -> dict:
             "setup": latest.get("environment", "")}
 
 
+# Weak topics first, then mistakes that happened more than once, then topics studied but never quizzed. Three suggestions is enough.
 def practise_next(accuracy: list[dict], mistake_groups: list[dict], studied: list[dict]) -> list[dict]:
     out, seen = [], set()
 

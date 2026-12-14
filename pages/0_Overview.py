@@ -14,7 +14,7 @@ sidebar(mm)
 
 st.title("Data360-Memory")
 st.subheader("Long-term memory for an R data science study companion, with a hands-on student lab")
-# I show the synthetic-data disclaimer up front, because the app must never hold real student records.
+# We show the synthetic-data disclaimer up front, because the app must never hold real student records.
 st.info(DISCLAIMER)
 
 st.markdown("""

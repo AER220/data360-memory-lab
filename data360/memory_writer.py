@@ -1,3 +1,8 @@
+"""Background memory writer.
+
+After each answer we ask a model what is worth remembering, and we fall back to the old rules if
+that call fails or there is no key. Sensitive text is dropped, and one turn can change at most three memories.
+"""
 from __future__ import annotations
 
 import json
@@ -12,6 +17,7 @@ from .memory import MemoryManager
 from .timeutil import iso, now
 
 DEFAULT_MEMORY_MODEL = "gpt-6-luna"
+# One chat can add or update at most three memories, so a single message cannot rewrite the whole profile.
 MAX_ACTIONS = 3
 MAX_TEXT = 200
 MAX_EXISTING = 30
@@ -90,6 +96,7 @@ class MemoryResult:
     error: str = ""
 
 
+# Passwords, keys, grades, health details, contact details and other people's names are not memory. Accessibility preferences are allowed by the prompt, and this filter still blocks a diagnosis.
 def is_sensitive(text: str) -> bool:
     text = text or ""
     if any(p.search(text) for p in SENSITIVE):
@@ -165,6 +172,7 @@ def _rule_actions(question: str) -> list[dict]:
             if c.get("event_type") != "question_asked"]
 
 
+# Model first. If that fails, or there is no key, the older rules propose a memory instead. "Do not remember" saves nothing. Duplicates and sensitive text are skipped.
 def update_memory(mm: MemoryManager, user_id: str, session_id: str, question: str, answer: str) -> MemoryResult:
     result = MemoryResult()
     try:
@@ -208,5 +216,6 @@ def _executor() -> ThreadPoolExecutor:
     return ThreadPoolExecutor(max_workers=4, thread_name_prefix="data360-memory")
 
 
+# The chat returns before this finishes. A small pool writes memory in the background.
 def submit(fn, *args) -> Future:
     return _executor().submit(fn, *args)

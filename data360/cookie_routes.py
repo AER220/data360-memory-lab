@@ -1,3 +1,8 @@
+"""HttpOnly cookie routes for keep-me-signed-in.
+
+The page script cannot set an HttpOnly cookie, so it hands these routes a one-time code and they
+set the cookie. A code lasts a minute and works once. We also check the request came from our own site.
+"""
 from __future__ import annotations
 
 import secrets
@@ -17,6 +22,7 @@ _codes: dict[str, tuple[str, float]] = {}
 _redeemed: dict[str, float] = {}
 
 
+# The page script must not handle the refresh token. We hand it a one-minute code instead, and forget expired codes.
 def issue_code(token: str) -> str:
     now = time.time()
     code = secrets.token_urlsafe(32)
@@ -29,6 +35,7 @@ def issue_code(token: str) -> str:
     return code
 
 
+# A code works once. The second try finds nothing.
 def redeem(code: str) -> str | None:
     with _lock:
         token, expires = _codes.pop(code, (None, 0.0))
@@ -43,6 +50,7 @@ def redeemed_at(code: str) -> float | None:
         return _redeemed.get(code)
 
 
+# The cookie route should only answer our own page, not another site that guessed the code.
 def _same_site(request: Request) -> bool:
     origin = request.headers.get("origin", "")
     host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")

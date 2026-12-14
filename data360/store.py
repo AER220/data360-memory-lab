@@ -89,7 +89,7 @@ class Memory:
 class MemoryStore:
     def __init__(self, path: str | Path):
         self.path = str(path)
-        # Streamlit runs each browser session in its own thread, so I guard writes with a lock to keep
+        # Streamlit runs each browser session in its own thread, so we guard writes with a lock to keep
         # SQLite consistent.
         self._lock = threading.RLock()
         self.conn = sqlite3.connect(self.path, check_same_thread=False)
@@ -111,7 +111,7 @@ class MemoryStore:
 
     # ---------- rows ----------
     @staticmethod
-    # SQLite stores lists as JSON text and booleans as 0/1; here I convert them back to Python types.
+    # SQLite stores lists as JSON text and booleans as 0/1; here we convert them back to Python types.
     def _row_to_memory(r: sqlite3.Row) -> Memory:
         d = {k: r[k] for k in COLUMNS}
         d["source_ids"] = json.loads(d["source_ids"] or "[]")
@@ -121,7 +121,7 @@ class MemoryStore:
             d[k] = d[k] or ""
         return Memory(**d)
 
-    # I store vectors as float16 to halve the size; the small precision loss is fine for ranking.
+    # We store vectors as float16 to halve the size; the small precision loss is fine for ranking.
     def add(self, m: Memory, vector: np.ndarray) -> None:
         d = m.to_dict()
         d["source_ids"] = json.dumps(d["source_ids"])
@@ -159,7 +159,7 @@ class MemoryStore:
         r = self.conn.execute("SELECT vector IS NOT NULL FROM memories WHERE memory_id=?", (memory_id,)).fetchone()
         return bool(r and r[0])
 
-    # Filtering by learner_id in SQL is how I keep every learner's memories in their own namespace.
+    # Filtering by learner_id in SQL is how we keep every learner's memories in their own namespace.
     def list(self, learner_id: str | None = None) -> list[Memory]:
         if learner_id is None:
             rows = self.conn.execute("SELECT * FROM memories ORDER BY created_at").fetchall()
@@ -168,7 +168,7 @@ class MemoryStore:
                                      (learner_id,)).fetchall()
         return [self._row_to_memory(r) for r in rows]
 
-    # I fetch vectors in chunks of 500 because SQLite limits how many ? placeholders one query may
+    # We fetch vectors in chunks of 500 because SQLite limits how many ? placeholders one query may
     # have.
     def vectors(self, ids: list[str]) -> dict[str, np.ndarray]:
         if not ids:

@@ -1,6 +1,6 @@
 """The Sources block that ends every answer: which shared references the answer was given, each with
 its id, title and a clickable link."""
-# I build the Sources block in code, not with the model, so the links are always the verified ones
+# We build the Sources block in code, not with the model, so the links are always the verified ones
 # from our data files and a model can never invent a source.
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import re
 NOT_COVERED = "The reference notes do not cover this question."
 R4DS_NOTE = "R for Data Science (2e), link only (CC BY-NC-ND)"
 
-# A model sometimes writes its own "Sources:" list at the end despite the instructions. I cut it off,
+# A model sometimes writes its own "Sources:" list at the end despite the instructions. We cut it off,
 # so only the app's verified block is shown.
 _MODEL_SOURCES = re.compile(r"\n+\s*(\*\*|#+\s*)?(sources|references)\s*(\*\*)?\s*:?\s*(\*\*)?\s*\n[\s\S]*$", re.I)
 

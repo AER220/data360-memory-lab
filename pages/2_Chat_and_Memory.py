@@ -27,7 +27,7 @@ ss.setdefault("pending", {})
 ss.setdefault("last", {})
 
 # Pick which learner you are. Memory is always looked up for this learner only.
-# I keep the choice in my own session key ("learner_pick"). Without this, Streamlit reset the box to
+# We keep the choice in our own session key ("learner_pick"). Without this, Streamlit reset the box to
 # the first learner whenever the list of learners changed (for example right after a new learner's
 # first memory was saved), so later questions could silently run as a different learner.
 # The list shows the fictional demo learners plus the users created in THIS browser session, not
@@ -39,7 +39,7 @@ learners = visible_learners(mm, ss["my_users"])
 options = learners + [NEW_USER]
 if ss.get("learner_pick") not in options:
     ss["learner_pick"] = options[0]
-# Before the box is drawn I copy my saved choice into the widget's own key when the widget has lost
+# Before the box is drawn we copy our saved choice into the widget's own key when the widget has lost
 # it (page change), holds a stale value, or the app asked to select a learner (after a first save).
 if ss.pop("_force_learner", False) or ss.get("_learner_widget") not in options:
     ss["_learner_widget"] = ss["learner_pick"]
@@ -80,12 +80,13 @@ if c2.button("Start a new session"):
     ss["chat"][learner] = []
 c2.caption(f"Session `{ss['session_ids'][learner]}`. Memories approved now carry this session id.")
 # Memory on/off switch for the live comparison with a normal chatbot. Like the learner, the value
-# lives in my own session keys, so it survives switching provider, switching page and reruns; it only
+# lives in our own session keys, so it survives switching provider, switching page and reruns; it only
 # changes when the learner flips it.
 ss.setdefault("memory_on", True)
 ss.setdefault("use_refs", True)
 
 
+# Copy the widget value into our saved key. The widget key alone is forgotten when the page changes.
 def _flip(name):
     ss[name] = ss[f"_{name}_widget"]
 

@@ -1,3 +1,8 @@
+"""The tutor team, with the planner and reviewer faked.
+
+An approved draft goes out unchanged. A revision replaces it, and a citation we do not have is
+removed. If the planner fails we take the fast path and do not charge the extra calls.
+"""
 import pytest
 from agent_fakes import say, scripted
 

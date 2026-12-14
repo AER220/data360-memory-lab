@@ -9,7 +9,7 @@ Sources (all public, see DATA_SOURCES.md for licences):
      (Stack Exchange API, CC BY-SA, attribution kept per row)
   3. The palmerpenguins dataset (CC0), the analysis data used in IST 387/687 style examples
 """
-# Here I download the real public data once and cache it, so the deployed app works offline.
+# Here we download the real public data once and cache it, so the deployed app works offline.
 from __future__ import annotations
 
 import datetime as dt
@@ -130,7 +130,7 @@ def fetch_docs() -> list[dict]:
                 "title": title, "text": c, "source_url": url, "source_type": "documentation",
             })
         print(f"  doc {doc_id}: {len(text)} chars")
-        # A short pause between requests so I do not hammer the servers.
+        # A short pause between requests so we do not hammer the servers.
         time.sleep(0.3)
     return rows
 

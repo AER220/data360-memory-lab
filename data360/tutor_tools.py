@@ -1,3 +1,8 @@
+"""Tools the tutor can call: course notes, an R error lookup, a quiz, and web search.
+
+Web search is only offered when a Tavily key is set. Each call goes through ToolRun so we can cap
+calls, keep a log for the developer view, and collect the notes and links the answer may cite.
+"""
 from __future__ import annotations
 
 import time
@@ -14,6 +19,7 @@ LIMIT_REPLY = "Tool limit reached for this answer, so this tool is not available
 
 
 @dataclass
+# One answer's worth of tool calls: how many are allowed, what they returned, and the notes, links and quiz they produced.
 class ToolRun:
     budget: int
     log: list = field(default_factory=list)
@@ -59,6 +65,7 @@ def _tavily_search(query: str) -> list[dict]:
     return list(search.invoke({"query": query}).get("results", []))
 
 
+# The tool descriptions below are what the model reads. Web search is added only when we have a key, or when a caller forces it on or off.
 def build_tools(run: ToolRun, with_web: bool | None = None) -> list:
     @tool
     def search_course_notes(query: str) -> str:
@@ -115,6 +122,7 @@ def build_tools(run: ToolRun, with_web: bool | None = None) -> list:
             return LIMIT_REPLY
         started = time.perf_counter()
         try:
+            # Only http(s) links are shown. Anything else is dropped before it can reach the page.
             hits = [h for h in _tavily_search(query) if str(h.get("url", "")).startswith(("https://", "http://"))]
         except Exception:
             hits = []

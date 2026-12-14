@@ -1,4 +1,8 @@
-"""Data360-Memory. Run with:  streamlit run app.py"""
+"""Data360-Memory. Run with:  streamlit run app.py
+
+This is the Streamlit entry the pages hang off. We choose the sign-in screen, the setup
+screen, the product or the academic lab before any page runs.
+"""
 # Entry point of the Streamlit app. Streamlit Community Cloud is set to run this file.
 import streamlit as st
 
@@ -15,7 +19,7 @@ if LOGO_FILE.exists():
 restore_session()
 ensure_fresh()
 sync()
-# I list the pages explicitly with st.navigation so their order, titles and icons are fixed, instead
+# We list the pages explicitly with st.navigation so their order, titles and icons are fixed, instead
 # of depending on file names.
 mode = nav_mode()
 about = st.Page(ABOUT_PAGE[0], title=ABOUT_PAGE[1], icon=ABOUT_PAGE[2])

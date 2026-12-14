@@ -9,7 +9,7 @@ links to a matching real thread in ``source_url`` when one is cached.
 Writes data/synthetic/generated_events.jsonl and generated_probes.jsonl.
 Same seed, same output (Python's random.Random only, no global state).
 """
-# Here I generate fictional learners and test questions. No real student data is used anywhere.
+# Here we generate fictional learners and test questions. No real student data is used anywhere.
 from __future__ import annotations
 
 import argparse
@@ -297,7 +297,7 @@ def generate(n_learners: int = 12, seed: int = 360, min_sessions: int = 4, max_s
                   "None for this learner; other learners' accessibility memories must never be returned.",
                   must_not=[])  # filled after all learners exist
 
-    # Privacy probes are completed last, once I know which other learners have accessibility memories.
+    # Privacy probes are completed last, once we know which other learners have accessibility memories.
     for p in probes:
         if p["ability"] == "privacy-isolation":
             p["must_not_return"] = [v for k, v in access_ids.items() if k != p["learner_id"]]

@@ -21,14 +21,17 @@ TOOL_RULES = (
 )
 
 
+# Tools are wired to OpenAI only. Other providers still answer, they just do not call tools.
 def tools_available(provider: str) -> bool:
     return provider == OPENAI and has("OPENAI_API_KEY")
 
 
+# Leave one message of the daily allowance for the answer itself.
 def tool_budget(remaining_messages: int) -> int:
     return max(0, min(MAX_TOOL_CALLS, remaining_messages - 1))
 
 
+# Reasoning models reject a custom temperature. Older GPT models get 0 so a repeated question stays steady.
 def chat_model(model_name: str):
     from langchain_openai import ChatOpenAI
 
@@ -41,6 +44,7 @@ def chat_model(model_name: str):
     return ChatOpenAI(**kwargs)
 
 
+# A chunk can be a string or a list of blocks. We keep the text blocks.
 def _text(chunk) -> str:
     content = getattr(chunk, "content", "")
     if isinstance(content, str):
@@ -83,6 +87,7 @@ class AgentStream:
             if not text:
                 raise RuntimeError("the agent returned an empty reply")
             self.result = Reply(text, OPENAI, self.model_name, OPENAI, references=self.run.refs)
+        # A failure before any text falls back to the plain reply path. A failure halfway keeps what already streamed.
         except Exception as exc:
             if parts:
                 self.result = Reply("".join(parts).strip(), OPENAI, self.model_name, OPENAI,

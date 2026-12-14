@@ -1,3 +1,8 @@
+"""Guest chat.
+
+Same tutor as the signed-in app, but the memory belongs to Sam and we do not save the visitor's
+messages. Web search stays off.
+"""
 import streamlit as st
 
 from data360 import agent, guest
@@ -43,6 +48,7 @@ if question:
     else:
         with st.chat_message("user", avatar=user_avatar()):
             st.markdown(question)
+        # Sam's memories are read but not marked as used, and web search stays off for guests.
         mm = guest.sample_manager()
         turn = prepare_turn(mm, guest.SAMPLE_LEARNER, question, messages, True, use_refs=True,
                             learner_label=guest.SAMPLE_NAME, tutor=True, touch=False)

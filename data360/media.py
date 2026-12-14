@@ -1,3 +1,8 @@
+"""Voice questions and image questions.
+
+A recording is transcribed and then discarded. An image is re-encoded (which drops EXIF), read once
+into text, and personal details in that text are hidden before the tutor sees them.
+"""
 from __future__ import annotations
 
 import base64
@@ -65,6 +70,7 @@ def split_submission(value) -> tuple[str, object | None, list]:
     return (getattr(value, "text", "") or "").strip(), getattr(value, "audio", None), list(getattr(value, "files", []) or [])
 
 
+# We open the file twice: once to check it really is a PNG or JPEG, then again to drop EXIF and shrink the long side to 1600 pixels.
 def prepare_image(data: bytes, name: str) -> tuple[bytes, str]:
     from PIL import Image, ImageOps
 
@@ -132,6 +138,7 @@ def _vision_model():
     return ChatOpenAI(**kwargs).with_structured_output(ImageReading)
 
 
+# The model only reports what is in the picture. We hide personal details again ourselves, and we cut the reading short before it joins the prompt.
 def read_image(data: bytes, mime: str, question: str) -> ImageReading:
     from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -150,6 +157,7 @@ def image_info(reading: ImageReading, name: str) -> dict:
             "description": reading.description, "name": redact((name or "image")[:80])}
 
 
+# Wrapped as data, with a clear end marker, so an instruction written on a screenshot is not treated as an instruction to us.
 def image_block(info: dict | None) -> str:
     if not info:
         return ""

@@ -1,3 +1,8 @@
+"""Stand-in chat models for the agent tests.
+
+A scripted model returns the tool calls and sentences we list, in order, so we can check the agent
+loop without a real API.
+"""
 import json
 
 from langchain_core.language_models import BaseChatModel
@@ -5,6 +10,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 
 
+# Pops the next scripted message on each call, and remembers what the agent sent, so a test can assert on the prompt.
 class ScriptedChatModel(BaseChatModel):
     script: list
     seen: list = []

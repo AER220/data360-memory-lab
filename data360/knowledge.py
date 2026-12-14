@@ -15,8 +15,8 @@ import numpy as np
 from . import datasets
 from .embeddings import TOKEN_PATTERN, get_embedder
 
-# A note must reach this word-level similarity before I treat the question as covered by the notes.
-# Below it, the answer says plainly that the reference notes do not cover the question. I picked the
+# A note must reach this word-level similarity before we treat the question as covered by the notes.
+# Below it, the answer says plainly that the reference notes do not cover the question. We picked the
 # value by checking course questions (all above it) against off-topic ones such as "What is the
 # capital of France?" (all below it); tests/test_reference_notes.py keeps both sides honest.
 COVER_MIN = 0.10
@@ -74,6 +74,7 @@ R_SYMBOLS = {
 SYMBOL_PATTERN = re.compile(r"<<-|->|<-|%>%|\|>|%in%|==|!=|::|\$|~|(?<![=!<>])=(?!=)")
 
 
+# R symbols barely overlap note text, so we add the words they stand for (<- becomes "assign") before the note search.
 def expand_query(query: str) -> str:
     words = [R_SYMBOLS[m] for m in dict.fromkeys(SYMBOL_PATTERN.findall(query or ""))]
     return " ".join([query] + words) if words else query
@@ -99,7 +100,7 @@ def search_notes(query: str, k: int = 3, min_sim: float = COVER_MIN) -> list[dic
 # Classic RAG search over shared course material: up to 3 notes (our main, verified source), then 1
 # documentation excerpt and 1 Stack Overflow thread. Docs and threads are only added when a note
 # matched, so a question the notes do not cover gets no references at all and the answer says so.
-# Their bar (0.20) is higher than in v3 (0.08): with the notes doing the main work, I only add an
+# Their bar (0.20) is higher than in v3 (0.08): with the notes doing the main work, we only add an
 # excerpt or thread when it is clearly on topic.
 def search(query: str, k_notes: int = 3, k_docs: int = 1, k_so: int = 1, min_sim: float = 0.20) -> list[dict]:
     notes = search_notes(query, k_notes)

@@ -1,3 +1,8 @@
+"""Progress page.
+
+Saved quizzes and memories become a short picture: how many answers were right, which topics are
+weak, and up to three things to practise next. A new learner gets an empty state with a way in.
+"""
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -66,6 +71,7 @@ else:
 
 st.subheader("Quiz results")
 if attempts:
+    # A few quizzes are clearer one by one. After ten we plot by day, so the line does not turn into a comb.
     mode, points = prog.trend(attempts)
     if mode == "session":
         df = pd.DataFrame([{"Quiz": p["number"], "Correct (%)": p["percent"], "Topic": p["label"],

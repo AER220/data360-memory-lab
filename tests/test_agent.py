@@ -1,3 +1,7 @@
+"""The LangChain agent: tool calls, streaming, and the per-turn tool budget.
+
+The model is scripted. Nothing here reaches OpenAI.
+"""
 from agent_fakes import call, say, scripted
 
 from data360 import agent

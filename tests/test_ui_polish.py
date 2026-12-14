@@ -1,3 +1,8 @@
+"""Product layout details a learner would notice.
+
+The greeting uses the saved name, starter cards prefill the box, avatars are initials, and the
+developer view stays off the page unless the email is listed.
+"""
 import sys
 import tomllib
 import types

@@ -1,3 +1,8 @@
+"""The account screen, with a fake Supabase client.
+
+SQLite (the lab) has no sign-in. With Supabase configured, the app stays on the account screen until
+someone signs in or starts a guest preview. Guest mode ends after the idle time.
+"""
 import sys
 import types
 from pathlib import Path

@@ -50,6 +50,7 @@ def visible_learners(mm: MemoryManager, my_users: list[str] | None = None) -> li
     return demo + mine
 
 
+# Destructive lab buttons stay off until this browser session has matched the admin password.
 def is_admin() -> bool:
     if not setting("DATA360_ADMIN_KEY"):
         return False
@@ -62,6 +63,7 @@ def admin_login() -> bool:
         return False
     if not st.session_state.get("admin_ok"):
         typed = st.sidebar.text_input("Admin password", type="password", key="_admin_pw")
+        # compare_digest so a wrong password does not leak the key through timing.
         if typed and hmac.compare_digest(typed.encode("utf-8"), key.encode("utf-8")):
             st.session_state["admin_ok"] = True
     if st.session_state.get("admin_ok"):
@@ -77,6 +79,7 @@ def get_manager(path: str) -> MemoryManager:
 
 
 # Pages call this to get the shared manager for the configured database.
+# A signed-in learner gets their own Supabase store. The lab pages share one SQLite file.
 def manager() -> MemoryManager:
     user = current_user()
     if user is None:
@@ -88,7 +91,7 @@ def manager() -> MemoryManager:
     return ss["sb_manager"]
 
 
-# Loads a synthetic dataset; I delete those learners first so loading twice does not duplicate
+# Loads a synthetic dataset; we delete those learners first so loading twice does not duplicate
 # memories.
 def load_dataset_into_store(mm: MemoryManager, name: str, replace: bool = True) -> dict:
     events, _ = datasets.load_dataset(name)
@@ -109,7 +112,7 @@ def sidebar(mm: MemoryManager) -> None:
     admin = current_user() is None and admin_login()
     if admin and st.sidebar.button("Load course set (3 learners)", width="stretch", help="3 hand-written learners, 28 events (from the proposal)"):
         r = load_dataset_into_store(mm, "canonical")
-        # I keep the message in session state because st.rerun() would otherwise wipe it.
+        # We keep the message in session state because st.rerun() would otherwise wipe it.
         st.session_state["load_msg"] = f"Course set: saved {r['saved']}, skipped {r['skipped']} distractors."
         st.rerun()
     if admin and st.sidebar.button("Load generated learners", width="stretch", help="Seeded synthetic learners (data/synthetic/generated_events.jsonl)"):
@@ -144,8 +147,8 @@ def llm_choice() -> tuple[str, str]:
     return p, model
 
 
-# The live model switch. Streamlit forgets widget values when you change page, so I copy each choice
-# into my own session keys and rebuild the widget from them.
+# The live model switch. Streamlit forgets widget values when you change page, so we copy each choice
+# into our own session keys and rebuild the widget from them.
 def llm_selector() -> None:
     """Sidebar model switch. Values live in plain session keys (not widget keys) so they survive page changes."""
     ss = st.session_state

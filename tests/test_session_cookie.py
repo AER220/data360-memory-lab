@@ -1,3 +1,8 @@
+"""Keep me signed in, without a browser.
+
+We capture the cookie script the page would send. A kept session survives a fresh run, a reused
+refresh token is rejected, and the diagnostics never include the token.
+"""
 import re
 import sys
 import time
@@ -15,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SIGN_IN_TITLE = "Data360 R Tutor"
 
 
+# We replace the cookie reader and the script emitter, so the test never touches a browser.
 @pytest.fixture()
 def env(monkeypatch, tmp_path):
     db = FakeSupabase(rls=True)

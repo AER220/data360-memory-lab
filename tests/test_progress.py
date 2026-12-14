@@ -1,3 +1,8 @@
+"""The progress sums, without Streamlit.
+
+We check topic tidying, the 70 percent weak-topic rule, the switch from quizzes to days, and that a
+new learner gets no practise-next suggestions.
+"""
 from datetime import datetime, timedelta, timezone
 
 from data360 import progress as prog

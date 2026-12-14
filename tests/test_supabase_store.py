@@ -1,3 +1,8 @@
+"""The Supabase memory store against the in-memory fake.
+
+Ranking, superseded rows, and who owns a write should match the SQLite store. Logging in must not
+re-embed every memory.
+"""
 import pytest
 from fake_supabase import FakeSupabase
 
